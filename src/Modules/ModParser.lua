@@ -623,6 +623,7 @@ local modNameList = {
 	["effects of impale inflicted"] = "ImpaleEffect", -- typo / old wording change
 	["effect of impales inflicted"] = "ImpaleEffect",
 	["magnitude of impales inflicted"] = "ImpaleEffect",
+	["impale magnitude"] = "ImpaleEffect",
 	-- Projectile modifiers
 	["projectile"] = "ProjectileCount",
 	["projectiles"] = "ProjectileCount",
@@ -4273,6 +4274,15 @@ local specialModList = {
 		flag(firstToUpper(type).."CanBleed")
 	} end,
 	-- Impale and Bleed
+	["hits with this weapon impale (%d+) times"] = function(num) return { mod("ImpaleCount", "BASE", num, nil, ModFlag.Hit, { type = "Condition", var = "{Hand}Attack" }, { type = "SkillType", skillType = SkillType.Attack }) } end,
+	["impales (%d+) times on hit"] = function(num) return { mod("ImpaleCount", "BASE", num, nil, ModFlag.Hit) } end,
+	["impales inflicted with this weapon are electrified"] = { flag("ImpalesElectrified", { type = "Condition", var = "{Hand}Attack" }, { type = "SkillType", skillType = SkillType.Attack }) },
+	["impales inflicted are spectral"] = { flag("ImpalesSpectral") },
+	["impales you inflict are spectral"] = { flag("ImpalesSpectral") },
+	["you can apply %+(%d+) maximum impales on targets"] = function(num) return { mod("ImpaleStacksMax", "BASE", num) } end,
+	["(%d+)%% increased impale magnitude per impale you have extracted in the past 8 seconds, up to (%d+)%%"] = function(num, _, limit) return {
+		mod("ImpaleEffect", "INC", num, { type = "Multiplier", var = "ImpalesExtractedPast8Sec", limit = tonumber(limit), limitTotal = true })
+	} end,
 	["(%d+)%% increased effect of impales inflicted by hits that also inflict bleeding"] = function(num) return {
 		mod("ImpaleEffectOnBleed", "INC", num, nil, 0, KeywordFlag.Hit)
 	} end,

@@ -2498,6 +2498,24 @@ return function(mod, flag, skill)
 ["spells_impale_on_hit_%_chance"] = {
 	mod("ImpaleChance", "BASE", nil, 0, KeywordFlag.Spell)
 },
+["inflict_impale_X_times_on_hit"] = {
+	mod("ImpaleCount", "BASE", nil),
+},
+["active_skill_impale_magnitude_+%_final"] = {
+	mod("ImpaleEffect", "MORE", nil),
+},
+["impale_magnitude_+%"] = {
+	mod("ImpaleEffect", "INC", nil),
+},
+["impales_are_spectral"] = {
+	flag("ImpalesSpectral"),
+},
+["cannot_impale"] = {
+	flag("CannotImpale"),
+},
+["cannot_extract_impale"] = {
+	flag("CannotExtractImpale"),
+},
 ["impale_debuff_effect_+%"] = {
 	mod("ImpaleEffect", "INC", nil)
 },

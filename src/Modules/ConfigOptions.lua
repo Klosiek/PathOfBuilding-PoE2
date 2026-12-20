@@ -1572,8 +1572,12 @@ Huge sets the radius to 11.
 	{ var = "conditionImpaledRecently", type = "check", ifCond = "ImpaledRecently", label = "Impaled an enemy recently?", apply = function(val, modList, enemyModLIst)
 		modList:NewMod("Condition:ImpaledRecently", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
 	end },
-	{ var = "multiplierImpalesOnEnemy", type = "countAllowZero", label = "# of Impales on enemy (if not maximum):", ifFlag = "impale", apply = function(val, modList, enemyModList)
-		enemyModList:NewMod("Multiplier:ImpaleStacks", "BASE", val, "Config", { type = "Condition", var = "Combat" })
+	{ var = "impaleExtractionRate", type = "count", label = "Impales Extracted per second (cap):", ifFlag = "impale", tooltip = "Impale damage is credited to the skill that inflicts the Impale, assuming your other Hits Extract it.\nSet how many Impales per second your other Attack Hits can Extract to cap the Impale DPS.\nLeave empty to assume every Impale is Extracted.", apply = function(val, modList, enemyModList)
+	end },
+	{ var = "impaleSpectralElectrifiedPriority", type = "list", label = "Impale both Spectral and Electrified:", ifFlag = "impale", tooltip = "Which type an Impale counts as when it is both Spectral and Electrified (not confirmed in game).", list = {{val="SPECTRAL",label="Spectral"},{val="ELECTRIFIED",label="Electrified"}}, apply = function(val, modList, enemyModList)
+	end },
+	{ var = "multiplierImpalesExtractedPast8Sec", type = "count", label = "# of Impales Extracted in the past 8 seconds:", ifMult = "ImpalesExtractedPast8Sec", apply = function(val, modList, enemyModList)
+		modList:NewMod("Multiplier:ImpalesExtractedPast8Sec", "BASE", val, "Config", { type = "Condition", var = "Combat" })
 	end },
 	{ var = "multiplierFragileRegrowth", type = "count", label = "# of Fragile Regrowth Stacks:", ifMult = "FragileRegrowthCount", apply = function(val, modList, enemyModList)
 		modList:NewMod("Multiplier:FragileRegrowthCount", "BASE", m_min(val,10), "Config", { type = "Condition", var = "Combat" })
