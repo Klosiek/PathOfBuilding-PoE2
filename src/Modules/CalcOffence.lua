@@ -6418,15 +6418,19 @@ function calcs.offence(env, actor, activeSkill)
 
 				local spectral = skillModList:Flag(cfg, "ImpalesSpectral")
 				local electrified = skillModList:Flag(cfg, "ImpalesElectrified")
+				-- An Impale that is both Spectral and Electrified gets both explosions; the extracted damage is added once,
+				-- as Chaos by default (configurable)
+				local impaleType = "Physical"
 				if spectral and electrified then
-					if env.configInput.impaleSpectralElectrifiedPriority == "ELECTRIFIED" then
-						spectral = false
-					else
-						electrified = false
-					end
+					impaleType = env.configInput.impaleSpectralElectrifiedPriority == "ELECTRIFIED" and "Lightning" or "Chaos"
+				elseif spectral then
+					impaleType = "Chaos"
+				elseif electrified then
+					impaleType = "Lightning"
 				end
-				local impaleType = spectral and "Chaos" or electrified and "Lightning" or "Physical"
-				local explosionPercent = spectral and data.misc.SpectralImpaleExplosionPercent or electrified and data.misc.ElectrifiedImpaleExplosionPercent or 0
+				local explosions = { }
+				if spectral then t_insert(explosions, { "Chaos", data.misc.SpectralImpaleExplosionPercent, "Spectral" }) end
+				if electrified then t_insert(explosions, { "Lightning", data.misc.ElectrifiedImpaleExplosionPercent, "Electrified" }) end
 
 				local function impaleTakenMult(damageType, amount)
 					local takenInc = enemyDB:Sum("INC", cfg, "DamageTaken", damageType.."DamageTaken", isElemental[damageType] and "ElementalDamageTaken" or nil)
@@ -6448,8 +6452,10 @@ function calcs.offence(env, actor, activeSkill)
 				local extractMult, extractResist = impaleTakenMult(impaleType, storedPerImpale)
 				local extractDamage = storedPerImpale * extractMult
 				local explosionDamage = 0
-				if explosionPercent > 0 then
-					explosionDamage = storedPerImpale * explosionPercent / 100 * impaleTakenMult(impaleType, storedPerImpale * explosionPercent / 100)
+				for _, explosion in ipairs(explosions) do
+					local amount = storedPerImpale * explosion[2] / 100
+					explosion[4] = amount * impaleTakenMult(explosion[1], amount)
+					explosionDamage = explosionDamage + explosion[4]
 				end
 				local poisonEruptionDamage = 0
 				if enemyDB:Flag(nil, "Condition:Poisoned") then
@@ -6461,7 +6467,7 @@ function calcs.offence(env, actor, activeSkill)
 				output.ImpalesPerHit = impalesPerHit
 				output.ImpaleStoredDamage = storedPerImpale
 				output.ImpaleMagnitudeMod = magnitudeMod
-				output.ImpaleType = spectral and "Spectral" or electrified and "Electrified" or "Physical"
+				output.ImpaleType = (spectral and electrified) and "Spectral + Electrified" or spectral and "Spectral" or electrified and "Electrified" or "Physical"
 				output.ImpaleDamagePerImpale = damagePerImpale
 				output.ImpaleDamagePerHit = damagePerImpale * impalesPerHit
 				globalOutput.ImpaleStacksMax = skillModList:Sum("BASE", cfg, "ImpaleStacksMax")
@@ -6478,8 +6484,8 @@ function calcs.offence(env, actor, activeSkill)
 						s_format("x %.3f ^8(%s, enemy resistance/reduction %.1f%%, damage taken)", extractMult, impaleType, extractResist),
 						s_format("= %.1f ^8(added to the extracting Hit)", extractDamage),
 					}
-					if explosionDamage > 0 then
-						t_insert(breakdown.ImpaleDamagePerHit, s_format("+ %.1f ^8(%s explosion, %d%% of stored damage)", explosionDamage, output.ImpaleType, explosionPercent))
+					for _, explosion in ipairs(explosions) do
+						t_insert(breakdown.ImpaleDamagePerHit, s_format("+ %.1f ^8(%s explosion, %d%% of stored damage as %s)", explosion[4], explosion[3], explosion[2], explosion[1]))
 					end
 					if poisonEruptionDamage > 0 then
 						t_insert(breakdown.ImpaleDamagePerHit, s_format("+ %.1f ^8(Poison eruption, %d%% of stored damage)", poisonEruptionDamage, data.misc.ImpalePoisonEruptionPercent))

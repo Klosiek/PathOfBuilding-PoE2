@@ -1574,7 +1574,13 @@ Huge sets the radius to 11.
 	end },
 	{ var = "impaleExtractionRate", type = "count", label = "Impales Extracted per second (cap):", ifFlag = "impale", tooltip = "Impale damage is credited to the skill that inflicts the Impale, assuming your other Hits Extract it.\nSet how many Impales per second your other Attack Hits can Extract to cap the Impale DPS.\nLeave empty to assume every Impale is Extracted.", apply = function(val, modList, enemyModList)
 	end },
-	{ var = "impaleSpectralElectrifiedPriority", type = "list", label = "Impale both Spectral and Electrified:", ifFlag = "impale", tooltip = "Which type an Impale counts as when it is both Spectral and Electrified (not confirmed in game).", list = {{val="SPECTRAL",label="Spectral"},{val="ELECTRIFIED",label="Electrified"}}, apply = function(val, modList, enemyModList)
+	{ var = "impaleSpectralElectrifiedPriority", type = "list", label = "Spectral + Electrified Impale adds:", ifFlag = "impale", tooltip = "An Impale that is both Spectral and Electrified causes both explosions.\nThis sets which damage type the extracted damage is added as (not confirmed in game).", list = {{val="SPECTRAL",label="Chaos"},{val="ELECTRIFIED",label="Lightning"}}, apply = function(val, modList, enemyModList)
+	end },
+	{ var = "conditionExtractedImpalePast8Sec", type = "check", label = "Extracted an Impale in the past 8 seconds?", ifCond = "ExtractedImpalePast8Sec", apply = function(val, modList, enemyModList)
+		modList:NewMod("Condition:ExtractedImpalePast8Sec", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
+	end },
+	{ var = "conditionInflictedImpalePast8Sec", type = "check", label = "Inflicted an Impale in the past 8 seconds?", ifCond = "InflictedImpalePast8Sec", apply = function(val, modList, enemyModList)
+		modList:NewMod("Condition:InflictedImpalePast8Sec", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
 	end },
 	{ var = "multiplierImpalesExtractedPast8Sec", type = "count", label = "# of Impales Extracted in the past 8 seconds:", ifMult = "ImpalesExtractedPast8Sec", apply = function(val, modList, enemyModList)
 		modList:NewMod("Multiplier:ImpalesExtractedPast8Sec", "BASE", val, "Config", { type = "Condition", var = "Combat" })
