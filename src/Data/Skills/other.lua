@@ -26497,6 +26497,16 @@ skills["SupportEnduringLegacyReservationPlayer"] = {
 			label = "Banners",
 			incrementalEffectiveness = 0.054999999701977,
 			statDescriptionScope = "meta_gem_stat_descriptions",
+			statMap = {
+				-- Banners socketed in Enduring Legacy apply their Auras constantly without being placed
+				["enduring_legacy_aura_effect_+%_final"] = {
+					mod("AuraEffect", "MORE", nil),
+					flag("Condition:BannerPlanted"),
+				},
+				["enduring_legacy_banner_area_of_effect_+%_final"] = {
+					mod("AreaOfEffect", "MORE", nil),
+				},
+			},
 			baseFlags = {
 			},
 			stats = {
