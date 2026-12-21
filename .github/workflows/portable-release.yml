@@ -48,17 +48,25 @@ jobs:
           cd dist && zip -qr PoB2-portable.zip PoB2
       - name: Create release
         run: |
-          cat > notes.md <<'MD'
-          Path of Building for PoE2 (game version 1.0), extended fork.
-
-          Install: download PoB2-portable.zip, unzip it anywhere and run "Path of Building-PoE2.exe".
-          Updates are checked only against this fork (branch main), so an official update will not overwrite it.
-
-          Changes are listed in the commits since the previous release. AI / command line usage: see AI_GUIDE.md (requires Python 3 and LuaJIT 2.1).
-          MD
+          {
+            echo 'Path of Building for PoE2 (game version 1.0), extended fork.'
+            echo
+            echo 'Install: download PoB2-portable.zip, unzip it anywhere and run "Path of Building-PoE2.exe".'
+            echo 'Updates are checked only against this fork (branch main), so an official update will not overwrite it.'
+            echo
+            echo '## Changes'
+            # The section of CHANGELOG.md for this tag (from "## <tag>" up to the next "## " heading)
+            awk -v tag="## $TAG" '$0 == tag { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md
+            echo
+            echo 'Full history: CHANGELOG.md. AI / command line usage: AI_GUIDE.md (requires Python 3 and LuaJIT 2.1).'
+          } > notes.md
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/PoB2-portable.zip -R "$GITHUB_REPOSITORY" --clobber
+            # Fill the description of a release made on GitHub without notes
+            if [ -z "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body)" ]; then
+              gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file notes.md
+            fi
           else
             gh release create "$TAG" dist/PoB2-portable.zip -R "$GITHUB_REPOSITORY" \
-              --title "PoB2 $TAG" --notes-file notes.md --generate-notes
+              --title "PoB2 $TAG" --notes-file notes.md
           fi
