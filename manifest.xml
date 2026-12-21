@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <PoBVersion>
-	<Version number="0.27.0" />
+	<Version number="0.27.2" />
 	<Source part="default" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/" />
 	<Source part="runtime" platform="win32" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/runtime/" />
 	<Source part="program" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/src/" />
@@ -1373,7 +1373,7 @@
 	<File name="Modules/DataLegionLookUpTableHelper.lua" part="program" sha1="170699925a438275137ba621206800e29f453eb3" />
 	<File name="Modules/ItemSlotHelper.lua" part="program" sha1="72d614f0cdaf15826d86d1096e8121f182142074" />
 	<File name="Modules/ItemTools.lua" part="program" sha1="f8e98ef496304d18574648f14ad84f0220e7a4b0" />
-	<File name="Modules/Main.lua" part="program" sha1="9058fc0dae8accccb44a25efcd9a3e3b9d66edb2" />
+	<File name="Modules/Main.lua" part="program" sha1="dffb73e87f85ee93426912e9fcb4b800dd8da2a3" />
 	<File name="Modules/ModParser.lua" part="program" sha1="6ec19a80f34dfb31587114108064202042b4a155" />
 	<File name="Modules/ModTools.lua" part="program" sha1="3a11156039ee5940d68cb3a86faf3b57a78b826b" />
 	<File name="Modules/StatDescriber.lua" part="program" sha1="8ae9c8b55e39698b9a5cd210f6c806d89096a9bf" />
