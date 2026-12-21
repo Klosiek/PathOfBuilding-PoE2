@@ -132,6 +132,7 @@ Commands for `run`: `stats`, `compare`, `list-skills`, `list-items`, `list-confi
 - Extraction is computed automatically: main skill plus every skill ticked for Full DPS, including minion attacks.
   Triggered skills with a cooldown but no trigger rate (e.g. Repulsion Wave) count once per cooldown, which is an upper bound.
   Impales are extracted strongest first. Config `impaleExtractionRate` overrides the computed rate.
+- Verisium Manifestations minions are modelled (minion data from the 1.0 monster entry); `verisiumManifestationCount` sets how many are active (default 10, the limit).
 - Useful config keys: `multiplierImpalesExtractedPast8Sec`, `conditionExtractedImpalePast8Sec`, `conditionInflictedImpalePast8Sec`,
   `impaleSpectralElectrifiedPriority`.
 - A skill whose every hit impales (e.g. Whirling Blades with Belmund's in both hands) extracts nothing by itself:

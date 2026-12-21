@@ -1544,6 +1544,9 @@ Huge sets the radius to 11.
 		modList:NewMod("Multiplier:CorpseConsumedRecently", "BASE", val, "Config", { type = "Condition", var = "Combat" })
 		modList:NewMod("Condition:ConsumedCorpseRecently", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
 	end },
+	{ var = "verisiumManifestationCount", type = "count", label = "# of active Verisium Manifestations:", ifSkill = "Verisium Manifestations", defaultPlaceholderState = 10, tooltip = "How many Verisium Manifestations are attacking at the same time (limit 10, +2 from quality).\nManifest Rune triggers on Attack Hit (0.5s cooldown, 5 uses) while you have Runic Ward; each lasts 8 seconds.", apply = function(val, modList, enemyModList)
+		modList:NewMod("MinionModifier", "LIST", { mod = modLib.createMod("QuantityMultiplier", "BASE", val, "Config") }, "Config", { type = "SkillName", skillName = "Verisium Manifestations" })
+	end },
 	{ var = "conditionRavenousCorpseConsumed", type = "check", label = "Has Ravenous consumed a corpse?", ifSkill = "Ravenous", implyCond = "ConsumedCorpseRecently", tooltip = "Corpse must be the same type as the monster you're fighting.\nThis also implies you have 'Consumed a corpse Recently'", apply = function(val, modList, enemyModList)
 		modList:NewMod("Condition:RavenousCorpseConsumed", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
 	end },

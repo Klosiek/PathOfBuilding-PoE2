@@ -778,6 +778,30 @@ minions["RavenousSwarm"] = {
 	},
 }
 
+minions["VerisiumManifestation"] = {
+	name = "Verisium Manifestation",
+	monsterTags = { "allows_additional_projectiles", "allows_inc_aoe", "cold_affinity", "construct", "extra_extra_small_height", "fast_movement", "ghost", "is_unarmed", "melee", },
+	life = 0.25,
+	fireResist = 0,
+	coldResist = 0,
+	lightningResist = 0,
+	chaosResist = 0,
+	damage = 0.7,
+	damageSpread = 0.2,
+	attackTime = 1,
+	attackRange = 50,
+	accuracy = 1,
+	critChance = 5,
+	monsterCategory = "Construct",
+	spawnLocation = {
+	},
+	skillList = {
+		"VerisiumManifestationAttack",
+	},
+	modList = {
+	},
+}
+
 minions["LivingLightning"] = {
 	name = "Living Lightning",
 	monsterTags = { "construct", "extra_small_height", "ghost_armour", "is_unarmed", "melee", "physical_affinity", "very_fast_movement", },

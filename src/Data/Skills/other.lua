@@ -20062,6 +20062,9 @@ skills["VerisiumManifestationPlayer"] = {
 	icon = "Art/2DArt/SkillIcons/ExpeditionRunewordManifest.dds",
 	color = 4,
 	description = "While active, Hitting with an Attack will spend Runic Ward to summon a Verisium Manifestation, a short-lived Temporary Minion that rapidly Attacks nearby enemies, ignoring commands. Enemies will not directly engage these Minions, and can pass through them.",
+	minionList = {
+		"VerisiumManifestation",
+	},
 	skillTypes = { [SkillType.UsableWhileMoving] = true, [SkillType.OngoingSkill] = true, [SkillType.HasReservation] = true, [SkillType.Persistent] = true, [SkillType.AttackInPlace] = true, [SkillType.Buff] = true, [SkillType.Minion] = true, [SkillType.CreatesMinion] = true, [SkillType.Duration] = true, [SkillType.UnlimitedTotems] = true, },
 	minionSkillTypes = { [SkillType.Attack] = true, [SkillType.Hit] = true, [SkillType.Projectile] = true, },
 	castTime = 1,

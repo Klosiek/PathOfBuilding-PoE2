@@ -422,6 +422,8 @@ def cmd_weights(a):
             mods += WEIGHT_PRESETS[p.strip()]
     req["variants"] = [{"name": m, "mods": [m]} for m in mods]
     req["sortBy"] = a.sort_by
+    if a.summary:
+        req["summaryKeys"] = a.summary.split(",")
     print_result(run_request(req, a.verbose), a)
 
 
@@ -496,6 +498,7 @@ def main():
     add_common(p)
     p.add_argument("--preset", help="offence,defence (default both) when no --mod is given")
     p.add_argument("--sort-by", default="CombinedDPS")
+    p.add_argument("--summary", help="comma list of keys for the summary column")
     p.set_defaults(func=cmd_weights)
 
     p = sub.add_parser("tree", help="rank reachable passives by gain per point")
