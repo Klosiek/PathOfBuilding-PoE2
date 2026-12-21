@@ -55,6 +55,30 @@ local function loadBase()
 		if not baseXML then error("request needs 'build' (path to PoB XML) or 'buildXml'") end
 		loadBuildFromXML(baseXML, "pobai")
 	end
+	if req.squireItems then
+		-- Squire (Knight) gear: PoE API item JSON, e.g. poe.ninja "squireItems" or the API "squire" list
+		local itemsTab = build.itemsTab
+		local squireSet
+		for _, id in ipairs(itemsTab.itemSetOrderList) do
+			local set = itemsTab.itemSets[id]
+			if set ~= itemsTab.activeItemSet and set.title == "Squire" then squireSet = set end
+		end
+		squireSet = squireSet or itemsTab:NewItemSet(nil, "Squire")
+		squireSet.weaponSet = 1
+		for _, itemData in ipairs(req.squireItems) do
+			build.importTab:ImportItem(itemData, nil, squireSet)
+		end
+		local linked = false
+		for _, group in ipairs(build.skillsTab.socketGroupList) do
+			local gem = group.gemList[1]
+			if gem and gem.skillId == "SquireCompanionPlayer" then
+				gem.skillMinionItemSet = squireSet.id
+				gem.skillMinionItemSetCalcs = squireSet.id
+				linked = true
+			end
+		end
+		if not linked then warn("squireItems given but the build has no Summon Squire gem") end
+	end
 	recalc()
 end
 
@@ -360,6 +384,18 @@ local function collect(extra)
 	end
 	local ms = build.calcsTab.mainEnv and build.calcsTab.mainEnv.player.mainSkill
 	m.mainSkill = ms and skillName(ms) or nil
+	-- Minion of the main skill (e.g. the Knight's Squire): its own numbers, not the player's
+	local minion = build.calcsTab.mainEnv and build.calcsTab.mainEnv.minion
+	if minion and minion.output then
+		local mo = { }
+		for _, k in ipairs({ "TotalDPS", "AverageHit", "Speed", "HitChance", "CritChance", "Life", "EnergyShield", "Armour", "Evasion", "TotalEHP", "Str", "Dex", "Int" }) do
+			local v = minion.output[k]
+			if type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then mo[k] = v end
+		end
+		mo.name = minion.minionData and minion.minionData.name or nil
+		mo.mainSkill = minion.mainSkill and minion.mainSkill.activeEffect.grantedEffect.name or nil
+		m.minion = mo
+	end
 	m.passivePoints = countAllocated()
 	if req.fullDpsBreakdown and out.SkillDPS then
 		m.fullDpsSkills = { }
@@ -419,6 +455,11 @@ local cmd = result.command
 local ok, err = pcall(function()
 	if cmd == "stats" then
 		result.stats = runScenario(nil)
+
+	elseif cmd == "export" then
+		-- the build after the base scenario, as PoB XML (e.g. a poe.ninja build with its Squire gear added)
+		runScenario(nil)
+		result.xml = build:SaveDB("pobai")
 
 	elseif cmd == "compare" then
 		local base = runScenario(nil)

@@ -41,6 +41,24 @@ to scripts. Open the page in a browser, copy the code from its Path of Building 
 
 Decode to XML: `python ai/pobai.py import <BUILD> -o build.xml`
 
+### Knight: the Squire's gear
+
+The Squire (Knight's "Summon Squire") has its own equipment. PoB codes exported by poe.ninja do not contain it,
+so a Squire build calculates 0 DPS for the Squire unless its gear is added:
+
+- `BUILD` may be the poe.ninja character JSON (the `api/.../character?account=..&name=..` response, saved from the
+  browser's network tab). pobai takes its PoB code and adds `squireItems` as an item set named "Squire" that the
+  Summon Squire gem uses.
+- Or add the gear to any build: `python ai/pobai.py import BUILD --squire squire.json -o build.xml`, where
+  `squire.json` is a list of PoE API items (`inventoryId` "MercenaryCompanionWeapon", "...Helm", "...BodyArmour",
+  "...Gloves", "...Boots", "...Offhand"), or a JSON object with `squireItems`.
+- In a request (`run`), the key `"squireItems": [...]` does the same.
+
+The Squire uses the active Skill gems socketed in Summon Squire. `stats` then shows a `minion` block (Squire DPS,
+Life, Armour, ...). Useful config: `linkedToMinion=true` (Holyflame Link on the Squire), `squireSkillsUsed=N`,
+`conditionEnemyOnJaggedGround=true` (Unstable Ground), `conditionHonourbound=true` (maximum Valour), and
+`--full-dps "Summon Squire"` to get the Squire in FullDPS.
+
 ## 3. Commands
 
 | Goal | Command |

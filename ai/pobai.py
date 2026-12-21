@@ -199,6 +199,8 @@ def resolve_build_input(src):
             text = fh.read()
         if text.lstrip().startswith("<"):
             return text
+        if text.lstrip().startswith(("{", "[")):
+            return ninja_character_xml(json.loads(text))
         return decode_pob_code(text)
     if src.startswith("http"):
         m = re.match(r"https?://pobb\.in/(?:u/[^/]+/)?([\w-]+)", src)
@@ -215,6 +217,28 @@ def resolve_build_input(src):
                              "PoB code from its 'Import code'/'Path of Building' button and pass that code (or save it to a file).")
         return decode_pob_code(fetch(src))
     return decode_pob_code(src)
+
+
+def with_squire_items(xml, squire_items):
+    """Add Squire gear (PoE API item JSON list) as the "Squire" item set linked to Summon Squire."""
+    if not squire_items:
+        return xml
+    res = run_request({"command": "export", "buildXml": xml, "squireItems": squire_items})
+    for w in res.get("warnings") or []:
+        sys.stderr.write("pobai: %s\n" % w)
+    if not res.get("xml"):
+        raise SystemExit("pobai: could not add the Squire items: %s" % res.get("error"))
+    return res["xml"]
+
+
+def ninja_character_xml(data):
+    """poe.ninja character JSON (api/.../character?account=..&name=..): its PoB code plus the Squire gear,
+    which poe.ninja keeps outside the PoB code (key "squireItems")."""
+    code = data.get("pathOfBuildingExport") if isinstance(data, dict) else None
+    if not code:
+        raise SystemExit("pobai: JSON input must be a poe.ninja character JSON with 'pathOfBuildingExport'")
+    squire = [i.get("itemData", i) for i in data.get("squireItems") or []]
+    return with_squire_items(decode_pob_code(code), squire)
 
 
 def materialize_build(src):
@@ -335,7 +359,15 @@ def print_table(res):
         print("warning:", w)
     if "stats" in res:
         for k in sorted(res["stats"]):
+            if k == "minion":
+                continue
             print("%-32s %s" % (k, fmt(res["stats"][k])))
+        mn = res["stats"].get("minion")
+        if mn:
+            print("minion: %s (skill %s)" % (mn.get("name"), mn.get("mainSkill")))
+            for k in sorted(mn):
+                if k not in ("name", "mainSkill"):
+                    print("  %-30s %s" % (k, fmt(mn[k])))
     if "variants" in res:
         b = res["baseline"]
         print("baseline: %s  CombinedDPS %s  FullDPS %s  EHP %s  Life %s  ES %s" % (
@@ -372,6 +404,12 @@ def cmd_setup(a):
 
 def cmd_import(a):
     xml = resolve_build_input(a.source)
+    if a.squire:
+        with open(a.squire, encoding="utf-8") as fh:
+            squire = json.load(fh)
+        if isinstance(squire, dict):
+            squire = squire.get("squireItems") or squire.get("squire") or []
+        xml = with_squire_items(xml, [i.get("itemData", i) for i in squire])
     if a.output:
         with open(a.output, "w", encoding="utf-8") as fh:
             fh.write(xml)
@@ -473,6 +511,7 @@ def main():
     p = sub.add_parser("import", help="decode a PoB code / URL into PoB XML")
     p.add_argument("source")
     p.add_argument("-o", "--output")
+    p.add_argument("--squire", help="JSON file with the Squire's gear (PoE API items, or poe.ninja character JSON with squireItems)")
     p.set_defaults(func=cmd_import)
 
     p = sub.add_parser("stats", help="offence + defence numbers for a build")
