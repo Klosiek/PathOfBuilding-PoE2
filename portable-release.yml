@@ -1,0 +1,60 @@
+name: Portable release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Tag to release (must exist)'
+        required: true
+        default: 'v0.27.1'
+permissions:
+  contents: write
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ github.event.inputs.tag_name || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Build portable folder from manifest.xml
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET, shutil, os
+          root = ET.parse('manifest.xml').getroot()
+          dst = 'dist/PoB2'
+          base = {'default': '.', 'program': 'src', 'tree': 'src', 'runtime': 'runtime'}
+          for f in root.iter('File'):
+              name = f.get('name')
+              src = os.path.join(base[f.get('part')], name)
+              out = os.path.join(dst, name.replace('{space}', ' '))
+              os.makedirs(os.path.dirname(out), exist_ok=True)
+              shutil.copy2(src, out)
+          m = open('manifest.xml').read()
+          import re
+          m = re.sub(r'<Version number="([^"]+)"\s*/>', r'<Version number="\1" branch="main" platform="win32" />', m, count=1)
+          open(os.path.join(dst, 'manifest.xml'), 'w').write(m)
+          # AI command line tools
+          os.makedirs(os.path.join(dst, 'ai'), exist_ok=True)
+          for f in ('pobai.py', 'pobai.lua', 'transpile.py', 'README.md'):
+              shutil.copy2(os.path.join('ai', f), os.path.join(dst, 'ai', f))
+          shutil.copy2('AI_GUIDE.md', dst)
+          for f in ('HeadlessWrapper.lua', '_SimpleGraphic.def.lua'):
+              shutil.copy2(os.path.join('src', f), dst)
+          PY
+          cd dist && zip -qr PoB2-portable.zip PoB2
+      - name: Create release
+        run: |
+          cat > notes.md <<'MD'
+          Path of Building for PoE2 (game version 1.0), extended fork.
+
+          Install: download PoB2-portable.zip, unzip it anywhere and run "Path of Building-PoE2.exe".
+          Updates are checked only against this fork (branch main), so an official update will not overwrite it.
+
+          Changes are listed in the commits since the previous release. AI / command line usage: see AI_GUIDE.md (requires Python 3 and LuaJIT 2.1).
+          MD
+          gh release create "$TAG" dist/PoB2-portable.zip -R "$GITHUB_REPOSITORY" \
+            --title "PoB2 $TAG" --notes-file notes.md --generate-notes
