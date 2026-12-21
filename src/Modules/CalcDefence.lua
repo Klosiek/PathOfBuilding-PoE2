@@ -237,6 +237,14 @@ function calcs.doActorLifeManaSpiritReservation(actor)
 					values.baseFlat = values.baseFlat + (activeSkill.skillData["blasphemyReservationFlat" .. name] or 0) * instances
 				end
 			end
+			if activeSkill.skillData.enduringLegacyReservationFlatSpirit and activeSkill.activeEffect.srcInstance.supportEffect and activeSkill.activeEffect.srcInstance.supportEffect.isSupporting then
+				-- Enduring Legacy reserves Spirit per socketed Banner skill
+				local banners = 0
+				for _ in pairs(activeSkill.activeEffect.srcInstance.supportEffect.isSupporting) do
+					banners = banners + 1
+				end
+				pool.Spirit.baseFlat = pool.Spirit.baseFlat + activeSkill.skillData.enduringLegacyReservationFlatSpirit * banners
+			end
 			if skillModList:Flag(skillCfg, "BloodMagicReserved") then
 				pool.Life.baseFlat = pool.Life.baseFlat + pool.Mana.baseFlat
 				pool.Mana.baseFlat = 0
@@ -3009,10 +3017,16 @@ function calcs.buildDefenceEstimations(env, actor)
 
 	-- Guard
 	output.AnyGuard = false
-	output["sharedGuardAbsorbRate"] = m_min(modDB:Sum("BASE", nil, "GuardAbsorbRate"), 100)
+	-- Guard gained from Damage Blocked (e.g. Righteous Bastion), based on the configured enemy hit
+	local guardFromBlockPercent = modDB:Sum("BASE", nil, "GuardFromDamageBlocked")
+	local guardFromBlock = 0
+	if guardFromBlockPercent > 0 and (output.BlockChance or 0) > 0 then
+		guardFromBlock = (output["totalEnemyDamageIn"] or 0) * guardFromBlockPercent / 100
+	end
+	output["sharedGuardAbsorbRate"] = m_min(modDB:Sum("BASE", nil, "GuardAbsorbRate") + (guardFromBlock > 0 and 100 or 0), 100)
 	if output["sharedGuardAbsorbRate"] > 0 then
 		output.OnlySharedGuard = true
-		local guardLimit = modDB:Max(nil, "GuardAbsorbLimit") or 0
+		local guardLimit = m_max(modDB:Max(nil, "GuardAbsorbLimit") or 0, guardFromBlock)
 		local guardCapFromEnergyShield = modDB:Flag(nil, "GuardMaximumBasedOnEnergyShield")
 		local guardCap = 2 * (guardCapFromEnergyShield and output.EnergyShield or output.Life)
 		output["sharedGuardAbsorb"] = m_min(guardLimit, guardCap)

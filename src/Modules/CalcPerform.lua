@@ -1437,6 +1437,135 @@ end
 -- 8. Calculates defence and offence stats (calcs.defence, calcs.offence)
 ---@param env Env
 ---@param skipEHP? boolean
+local function grantedConstantStat(grantedEffect, statName)
+	for _, statSet in pairs(grantedEffect and grantedEffect.statSets or { }) do
+		for _, stat in ipairs(statSet.constantStats or { }) do
+			if stat[1] == statName then
+				return stat[2]
+			end
+		end
+	end
+end
+
+-- Glory generation and uptime of Banner skills (Glory and Monster Power keywords, PoE2 1.0)
+local function doBannerGlory(env)
+	local modDB = env.player.modDB
+	local output = env.player.output
+	local enemyDB = env.enemy.modDB
+	local isUnique = (env.configInput.enemyIsBoss or "Pinnacle") ~= "None"
+	local isRare = enemyDB:Flag(nil, "Condition:RareOrUnique")
+	local power = env.configInput.bannerGloryEnemyPower or (isUnique and 20 or isRare and 5 or 1)
+	local hitRate = m_min(env.configInput.bannerGloryHitRate or 2, 2)
+	output.GloryConsumedPerSecond = 0
+	for _, activeSkill in ipairs(env.player.activeSkillList) do
+		local grantedEffect = activeSkill.activeEffect.grantedEffect
+		local requirement = activeSkill.skillTypes[SkillType.Banner] and grantedConstantStat(grantedEffect, "active_skill_requires_X_glory")
+		if requirement and requirement > 0 then
+			local skillModList = activeSkill.skillModList
+			local skillCfg = activeSkill.skillCfg
+			local constant = false
+			for _, effect in ipairs(activeSkill.effectList) do
+				if effect.grantedEffect.id == "SupportEnduringLegacyReservationPlayer" then
+					constant = true
+				end
+			end
+			local perHit = power * (grantedConstantStat(grantedEffect, "active_skill_generates_mp_%_glory_per_attack_hit") or 0) / 100
+			if isUnique then
+				perHit = perHit * (1 + (grantedConstantStat(grantedEffect, "glory_generated_from_unique_monsters_+%_final") or 0) / 100)
+			end
+			local inc = skillModList:Sum("INC", skillCfg, "GloryGeneration")
+			local gloryPerSecond = (perHit * hitRate + skillModList:Sum("BASE", skillCfg, "GloryPerSecond")) * m_max(1 + inc / 100, 0)
+			local duration = calcSkillDuration(skillModList, skillCfg, activeSkill.skillData, env, enemyDB)
+			local fillTime = gloryPerSecond > 0 and requirement / gloryPerSecond or m_huge
+			local uptime = constant and 1 or (duration > 0 and m_min(duration / fillTime, 1) or 0)
+			if not output.BannerUptime then
+				output.BannerName = grantedEffect.name
+				output.BannerGloryPerSecond = gloryPerSecond
+				output.BannerTimeToGlory = fillTime
+				output.BannerDuration = duration
+				output.BannerUptime = uptime * 100
+				if not constant then
+					-- each placement consumes the Glory requirement; placements happen every max(duration, fill time)
+					output.GloryConsumedPerSecond = requirement / m_max(duration, fillTime)
+				end
+				if env.player.breakdown then
+					env.player.breakdown.BannerUptime = {
+						s_format("%s:", grantedEffect.name),
+						s_format("%.1f ^8(Power of enemy hit)", power),
+						isUnique and s_format("x %.2f ^8(Glory from Unique monsters)", 1 + (grantedConstantStat(grantedEffect, "glory_generated_from_unique_monsters_+%_final") or 0) / 100) or nil,
+						s_format("x %.2f ^8(hits per second, max 2 per monster)", hitRate),
+						s_format("+ %.2f ^8(Glory generated per second)", skillModList:Sum("BASE", skillCfg, "GloryPerSecond")),
+						s_format("x %.2f ^8(increased Glory generation)", m_max(1 + inc / 100, 0)),
+						s_format("= %.2f Glory per second", gloryPerSecond),
+						s_format("%d / %.2f = %.2fs ^8(time to reach the Glory requirement)", requirement, gloryPerSecond, fillTime),
+						constant and "Always active (Enduring Legacy)" or s_format("%.2fs / %.2fs ^8(duration / time to Glory, max 100%%)", duration, fillTime),
+						s_format("= %d%% uptime", uptime * 100),
+					}
+				end
+			end
+			if not constant and modDB:Flag(nil, "BannerAverageUptime") and uptime < 1 then
+				skillModList:NewMod("AuraEffect", "MORE", (uptime - 1) * 100, "Glory uptime")
+			end
+		end
+	end
+	local valourPerGlory = modDB:Sum("BASE", nil, "ValourPerGloryConsumed")
+	output.ValourPerSecond = modDB:Sum("BASE", nil, "ValourPerSecond") + valourPerGlory * output.GloryConsumedPerSecond
+end
+
+-- Buffs from Bannerlord Standards (Karui, Maraketh, Kalguuran, Vaal), enabled in the Configuration tab
+local function applyCulturalStandardBuffs(env)
+	local entries = env.player.modDB:List(nil, "CulturalStandardBuff")
+	if #entries == 0 then
+		return
+	end
+	local active = { }
+	for _, activeSkill in ipairs(env.player.activeSkillList) do
+		active[activeSkill.activeEffect.grantedEffect.name] = activeSkill
+	end
+	local function addBoth(name, modType, value, source, ...)
+		env.player.modDB:NewMod(name, modType, value, source, ...)
+		if env.minion then
+			env.minion.modDB:NewMod(name, modType, value, source, ...)
+		end
+	end
+	for _, entry in ipairs(entries) do
+		local activeSkill = active[entry.skill]
+		if activeSkill then
+			local level = activeSkill.activeEffect.level or 1
+			if entry.skill == "Karui Standard" then
+				local per = grantedConstantStat(data.skills["CulturalBannerKaruiStonePlayer"], "cultural_banner_karui_buff_base_total_armour_+_per_10_base_armour_on_equipped_armour_items") or 4
+				env.player.modDB:NewMod("ArmourTotal", "BASE", per, "Karui Standard", { type = "PerStat", stat = "ArmourOnAllArmourItems", div = 10 })
+				if env.minion then
+					env.minion.modDB:NewMod("ArmourTotal", "BASE", per, "Karui Standard", { type = "PerStat", stat = "ArmourOnAllArmourItems", div = 10, actor = "parent" })
+				end
+			elseif entry.skill == "Maraketh Standard" then
+				local per = grantedConstantStat(data.skills["CulturalBannerMarakethWhirlwindPlayer"], "cultural_banner_maraketh_buff_base_total_evasion_+_per_10_base_evasion_rating_on_equipped_armour_items") or 4
+				env.player.modDB:NewMod("EvasionTotal", "BASE", per, "Maraketh Standard", { type = "PerStat", stat = "EvasionOnAllArmourItems", div = 10 })
+				if env.minion then
+					env.minion.modDB:NewMod("EvasionTotal", "BASE", per, "Maraketh Standard", { type = "PerStat", stat = "EvasionOnAllArmourItems", div = 10, actor = "parent" })
+				end
+			elseif entry.skill == "Kalguuran Standard" then
+				local rune = data.skills["CulturalBannerKalguurRunePlayer"]
+				local gainAs = grantedConstantStat(rune, "cultural_banner_kalguur_buff_damage_%_to_gain_as_lightning") or 10
+				addBoth("DamageGainAsLightning", "BASE", gainAs, "Kalguuran Standard")
+				for _, statSet in pairs(rune.statSets) do
+					for index, statName in ipairs(statSet.stats or { }) do
+						if statName == "cultural_banner_kalguur_buff_grant_X_guard" then
+							local levelData = statSet.levels[m_min(level, #statSet.levels)]
+							local guard = levelData and levelData[index] or 0
+							env.player.modDB:NewMod("GuardAbsorbRate", "BASE", 100, "Kalguuran Standard")
+							env.player.modDB:NewMod("GuardAbsorbLimit", "MAX", guard, "Kalguuran Standard")
+						end
+					end
+				end
+			elseif entry.skill == "Vaal Standard" then
+				local recoup = grantedConstantStat(data.skills["CulturalBannerVaalBloodPoolPlayer"], "cultural_banner_vaal_ground_damage_taken_goes_to_life_over_4_seconds_%") or 30
+				addBoth("LifeRecoup", "BASE", recoup, "Vaal Standard")
+			end
+		end
+	end
+end
+
 function calcs.perform(env, skipEHP)
 	---@type ModDB
 	local modDB = env.modDB
@@ -1503,6 +1632,8 @@ function calcs.perform(env, skipEHP)
 		local stacks = modDB:Sum("BASE", nil, "Multiplier:ValourStacks")
 		modDB:NewMod("Multiplier:BannerValour", "BASE", m_min(stacks, max), "Base")
 	end
+	doBannerGlory(env)
+	applyCulturalStandardBuffs(env)
 
 	if modDB:Flag(nil, "CryWolfMinimumPower") and modDB:Sum("BASE", nil, "WarcryPower") < 10 then
 		modDB:NewMod("WarcryPower", "OVERRIDE", 10, "Minimum Warcry Power from CryWolf")

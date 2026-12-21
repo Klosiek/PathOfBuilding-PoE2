@@ -26384,6 +26384,11 @@ skills["EnduringLegacyReservationPlayer"] = {
 			label = "Buff",
 			incrementalEffectiveness = 0.054999999701977,
 			statDescriptionScope = "skill_stat_descriptions",
+			statMap = {
+				["enduring_legacy_base_spirit_reservation_per_socketed_banner"] = {
+					mod("SkillData", "LIST", { key = "enduringLegacyReservationFlatSpirit", value = nil })
+				},
+			},
 			baseFlags = {
 			},
 			constantStats = {
@@ -26502,6 +26507,8 @@ skills["SupportEnduringLegacyReservationPlayer"] = {
 				["enduring_legacy_aura_effect_+%_final"] = {
 					mod("AuraEffect", "MORE", nil),
 					flag("Condition:BannerPlanted"),
+					-- the Banner's own Spirit cost is replaced by Enduring Legacy's per-Banner reservation
+					skill("spiritReservationFlat", 0),
 				},
 				["enduring_legacy_banner_area_of_effect_+%_final"] = {
 					mod("AreaOfEffect", "MORE", nil),

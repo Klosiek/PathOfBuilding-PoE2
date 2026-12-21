@@ -203,6 +203,25 @@ local configSettings = {
 	{ var = "bannerValour", type = "count", label = "Banner Valour:", tooltip = "The amount of valour consumed for the placed banner", ifSkill = { "Dread Banner", "War Banner", "Defiance Banner" }, apply = function(val, modList, enemyModList)
 		modList:NewMod("Multiplier:ValourStacks", "BASE", val, "Config", { type = "IgnoreCond" }, { type = "Condition", var = "Combat" })
 	end },
+	{ var = "bannerGloryEnemyPower", type = "count", label = "Glory: Power of enemy you attack:", ifSkill = { "Dread Banner", "War Banner", "Defiance Banner" }, tooltip = "Banners gain Glory equal to the Power of the monster hit, at most once every 0.5 seconds per monster.\nMonster Power: Normal 1, Magic 2, Rare 5 (x1 to x3 for strong monsters), Unique always 20.\nBanners gain 50% less Glory from Unique monsters.\nDefault: 20 (Unique) when the enemy is a Boss, 5 when it is Rare, otherwise 1." },
+	{ var = "bannerGloryHitRate", type = "count", label = "Glory: Hits per second on it:", ifSkill = { "Dread Banner", "War Banner", "Defiance Banner" }, defaultPlaceholderState = 2, tooltip = "Attack hits per second against that monster. Glory is generated at most once every 0.5 seconds per monster, so values above 2 are capped." },
+	{ var = "bannerAverageUptime", type = "check", label = "Average Banner effect over Glory uptime?", ifSkill = { "Dread Banner", "War Banner", "Defiance Banner" }, tooltip = "Scales placed Banner Aura effects by (Banner duration / time to reach the Glory requirement), capped at 100%.\nBanners keep generating Glory while placed. Banners socketed in Enduring Legacy are always active and are not scaled.\nThe uptime is shown in the sidebar.", apply = function(val, modList, enemyModList)
+		modList:NewMod("Condition:BannerPlanted", "FLAG", true, "Config")
+		modList:NewMod("BannerAverageUptime", "FLAG", true, "Config")
+	end },
+	{ label = "Bannerlord Standards:", ifSkill = { "Karui Standard", "Maraketh Standard", "Kalguuran Standard", "Vaal Standard" } },
+	{ var = "karuiStandardBuff", type = "check", label = "Earthen Protrusion Buff active?", ifSkill = "Karui Standard", tooltip = "Karui Standard: shattered Earthen Protrusions Buff Allies for 8 seconds:\n+4 to Total Armour per 10 Item Armour on the Knight's Equipped Armour Items.\nApplied to you and your minions.", apply = function(val, modList, enemyModList)
+		modList:NewMod("CulturalStandardBuff", "LIST", { skill = "Karui Standard" }, "Config")
+	end },
+	{ var = "marakethStandardBuff", type = "check", label = "Whirlwind collapse Buff active?", ifSkill = "Maraketh Standard", tooltip = "Maraketh Standard: collapsing Whirlwinds Buff Allies for 8 seconds:\n+4 to Total Evasion per 10 Item Evasion on the Knight's Equipped Armour Items.\nApplied to you and your minions.", apply = function(val, modList, enemyModList)
+		modList:NewMod("CulturalStandardBuff", "LIST", { skill = "Maraketh Standard" }, "Config")
+	end },
+	{ var = "kalguuranStandardBuff", type = "check", label = "Runemark Buff active?", ifSkill = "Kalguuran Standard", tooltip = "Kalguuran Standard: Runemark explosions Buff Allies for 4 seconds:\n10% of Damage Gained as Extra Lightning Damage and Guard (30 to 125 by gem level).\nApplied to you and your minions.", apply = function(val, modList, enemyModList)
+		modList:NewMod("CulturalStandardBuff", "LIST", { skill = "Kalguuran Standard" }, "Config")
+	end },
+	{ var = "vaalStandardBuff", type = "check", label = "Standing in a Blood Field?", ifSkill = "Vaal Standard", tooltip = "Vaal Standard: Blood Fields Buff Allies in them (and for 1 second after leaving):\n30% of Damage taken Recouped as Life.\nApplied to you and your minions.", apply = function(val, modList, enemyModList)
+		modList:NewMod("CulturalStandardBuff", "LIST", { skill = "Vaal Standard" }, "Config")
+	end },
 	{ label = "Honourbound Blade:", ifSkill = "Honourbound" },
 	{ var = "conditionHonourbound", type = "check", label = "Are you Honourbound?", ifSkill = "Honourbound", tooltip = "While Honourbound you count as having maximum Valour.\nValour grants 1% more Armour and Evasion per Valour (40 maximum by default).", apply = function(val, modList, enemyModList)
 		modList:NewMod("Condition:Honourbound", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
@@ -210,7 +229,34 @@ local configSettings = {
 	{ var = "valourStacks", type = "count", label = "Valour:", ifSkill = "Honourbound", tooltip = "Current Valour when not Honourbound. Valour grants 1% more Armour and Evasion per Valour.", apply = function(val, modList, enemyModList)
 		modList:NewMod("Multiplier:CurrentValour", "BASE", val, "Config", { type = "Condition", var = "Combat" })
 	end },
-	{ var = "honourboundValourPerSecond", type = "count", label = "Valour gained per second:", ifSkill = "Wave of Justice", defaultPlaceholderState = 2, tooltip = "Used for the Wave of Justice trigger rate. Honourbound grants 4 Valour every 2 seconds while a Rare or Unique monster is in your Presence (2 per second), plus 4 Valour per 10 Glory consumed." },
+	{ var = "honourboundValourPerSecond", type = "count", label = "Valour gained per second:", ifSkill = "Wave of Justice", defaultPlaceholderState = 2, tooltip = "Used for the Wave of Justice trigger rate. Honourbound grants 4 Valour every 2 seconds while a Rare or Unique monster is in your Presence (2 per second), plus 4 Valour per 10 Glory consumed.\nLeave empty to use the computed value (Honourbound vs a Rare/Unique enemy plus Glory consumed by your Banner), or 2 if nothing is computed." },
+	{ var = "oathswornShrine", type = "list", label = "Oathsworn Shrine buff:", ifFlag = "Condition:CanGainOathswornShrine", tooltip = "Oathsworn: when you become Honourbound, gain a random non-damaging Shrine buff for 20 seconds.\nApplies while 'Are you Honourbound?' is checked. Shrine values are from the PoE2 wiki list of Shrines.", list = {
+		{ val = "NONE", label = "None" },
+		{ val = "ACCELERATION", label = "Acceleration (60% inc Skill Speed, 40% inc Movement Speed)" },
+		{ val = "MASSIVE", label = "Massive (50% inc Life, 100% inc Global Defences)" },
+		{ val = "REPLENISHING", label = "Replenishing (10% Life and Mana Regen per second)" },
+		{ val = "RESISTANCE", label = "Resistance (+50% Ele Res, +10% all max Res)" },
+		{ val = "DIAMOND", label = "Diamond (always Critical Hits)" },
+	}, apply = function(val, modList, enemyModList)
+		local cond = { type = "Condition", var = "Honourbound" }
+		if val == "ACCELERATION" then
+			modList:NewMod("Speed", "INC", 60, "Oathsworn Shrine", cond)
+			modList:NewMod("WarcrySpeed", "INC", 60, "Oathsworn Shrine", cond)
+			modList:NewMod("MovementSpeed", "INC", 40, "Oathsworn Shrine", cond)
+		elseif val == "MASSIVE" then
+			modList:NewMod("Life", "INC", 50, "Oathsworn Shrine", cond)
+			modList:NewMod("Defences", "INC", 100, "Oathsworn Shrine", cond)
+		elseif val == "REPLENISHING" then
+			modList:NewMod("LifeRegenPercent", "BASE", 10, "Oathsworn Shrine", cond)
+			modList:NewMod("ManaRegenPercent", "BASE", 10, "Oathsworn Shrine", cond)
+		elseif val == "RESISTANCE" then
+			modList:NewMod("ElementalResist", "BASE", 50, "Oathsworn Shrine", cond)
+			modList:NewMod("ElementalResistMax", "BASE", 10, "Oathsworn Shrine", cond)
+			modList:NewMod("ChaosResistMax", "BASE", 10, "Oathsworn Shrine", cond)
+		elseif val == "DIAMOND" then
+			modList:NewMod("CritChance", "OVERRIDE", 100, "Oathsworn Shrine", cond)
+		end
+	end },
 	{ label = "Unbound Avatar:", ifSkill = "Unbound Avatar" },
 	{ var = "Unbound", type = "check", label = "Are you Unbound?", ifSkill = "Unbound Avatar", apply = function(val, modList, enemyModList)
 		modList:NewMod("Condition:Unbound", "FLAG", true, "Config")

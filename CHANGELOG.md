@@ -8,6 +8,11 @@
 - Valour (1.0): 1% more Armour and Evasion per Valour, 40 maximum. New config "Are you Honourbound?" (counts as maximum Valour) and "Valour".
 - Honourbound Blade: Wave of Justice is triggered by your Strikes while Honourbound (5 Valour per wave, refilled at "Valour gained per second", default 2 from a Rare or Unique in your Presence).
 - Unstable Ground: enemies on Jagged Ground take 20% increased damage (new config "Is the enemy on Jagged Ground?").
+- Glory: Banners compute Glory per second (Power of the enemy hit, max 2 hits per second per monster, 50% less from Uniques, "Skills which require Glory generate X Glory", "Banners gain X Glory per second", increased Glory generation), time to reach the Glory requirement and Banner uptime (sidebar). New config "Average Banner effect over Glory uptime?" scales placed Banner Auras by the uptime. Valour per second (Honourbound) now includes "4 Valour per 10 Glory consumed" and feeds Wave of Justice.
+- Enduring Legacy reserves 60 Spirit per socketed Banner; those Banners no longer reserve their own Spirit.
+- Bannerlord Standards (config, applied to you and your minions): Karui (+4 total Armour per 10 item Armour), Maraketh (+4 total Evasion per 10 item Evasion), Kalguuran (10% of Damage as extra Lightning + Guard), Vaal (30% of damage taken Recouped as Life).
+- Righteous Bastion: Guard equal to 25% of the blocked hit (configured enemy hit) when you have Blocked Recently.
+- Oathsworn: choose the Shrine buff gained when you become Honourbound (Acceleration, Massive, Replenishing, Resistance, Diamond).
 - Fixed: importing an item without an id could overwrite another item.
 - AI CLI: poe.ninja character JSON as build input (adds the Squire's gear), `import --squire`, `export` request command, Squire numbers in a `minion` block.
 

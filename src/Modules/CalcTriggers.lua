@@ -1027,7 +1027,8 @@ local function waveOfJusticeRate(env, actor, sourceData)
 			perWave = stat[2]
 		end
 	end
-	local gain = env.configInput.honourboundValourPerSecond or 2
+	local computedGain = env.player.output.ValourPerSecond or 0
+	local gain = env.configInput.honourboundValourPerSecond or (computedGain > 0 and computedGain or 2)
 	local waves = m_floor(maxValour / perWave)
 	if waves <= 0 or waveRate <= 0 then
 		return 0, { "No Valour to consume" }
