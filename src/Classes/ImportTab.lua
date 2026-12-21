@@ -1837,7 +1837,7 @@ function ImportTabClass:ImportItem(itemData, slotName, itemSet)
 	if item.base then
 		local repIndex, repItem
 		for index, item in pairs(self.build.itemsTab.items) do
-			if item.uniqueID == itemData.id then
+			if itemData.id and item.uniqueID == itemData.id then
 				repIndex = index
 				repItem = item
 				break
