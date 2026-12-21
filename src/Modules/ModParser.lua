@@ -3445,6 +3445,12 @@ local specialModList = {
 	["kill enemies that have (%d+)%% or lower life when hit by your skills"] = function(num) return { mod("CullPercent", "MAX", num) } end,
 	["you are unaffected by bleeding while leeching"] = { mod("SelfBleedEffect", "MORE", -100, { type = "Condition", var = "Leeching" }) },
 	-- Tactician
+	["allies in your presence gain (%d+)%% of the total armour on your equipped armour items"] = function(num) return {
+		mod("ExtraAura", "LIST", { onlyAllies = true, mod = mod("Armour", "BASE", num, { type = "PercentStat", stat = "ArmourOnAllArmourItems", percent = 1, actor = "parent" }) }),
+	} end,
+	["allies in your presence gain (%d+)%% of the total evasion on your equipped armour items"] = function(num) return {
+		mod("ExtraAura", "LIST", { onlyAllies = true, mod = mod("Evasion", "BASE", num, { type = "PercentStat", stat = "EvasionOnAllArmourItems", percent = 1, actor = "parent" }) }),
+	} end,
 	["allies in your presence gain added attack damage equal to (%d+)%% of your main hand weapon's damage"] = function(num) return {
 		mod("ExtraAura", "LIST", { onlyAllies = true, mod = flag("GainMainHandDmgFromParent") }),
 		mod("Multiplier:MainHandDamageToAllies", "BASE", num),
