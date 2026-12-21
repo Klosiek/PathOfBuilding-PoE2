@@ -1486,6 +1486,17 @@ function calcs.perform(env, skipEHP)
 
 	local hasGuaranteedBonechill = false
 
+	-- Valour (PoE2 1.0): 1% more Armour and Evasion per Valour. Honourbound counts as maximum Valour
+	do
+		local maxValour = modDB:Sum("BASE", nil, "MaximumValour")
+		local valour = modDB:Flag(nil, "Condition:Honourbound") and maxValour or m_min(modDB:Sum("BASE", nil, "Multiplier:CurrentValour"), maxValour)
+		if valour > 0 then
+			modDB:NewMod("Multiplier:Valour", "BASE", valour, "Valour")
+			modDB:NewMod("Armour", "MORE", 1, "Valour", { type = "Multiplier", var = "Valour" })
+			modDB:NewMod("Evasion", "MORE", 1, "Valour", { type = "Multiplier", var = "Valour" })
+		end
+	end
+
 	-- Banners
 	if modDB:Flag(nil,"Condition:BannerPlanted") then
 		local max = modDB:Sum("BASE", nil, "MaximumValour")

@@ -203,6 +203,14 @@ local configSettings = {
 	{ var = "bannerValour", type = "count", label = "Banner Valour:", tooltip = "The amount of valour consumed for the placed banner", ifSkill = { "Dread Banner", "War Banner", "Defiance Banner" }, apply = function(val, modList, enemyModList)
 		modList:NewMod("Multiplier:ValourStacks", "BASE", val, "Config", { type = "IgnoreCond" }, { type = "Condition", var = "Combat" })
 	end },
+	{ label = "Honourbound Blade:", ifSkill = "Honourbound" },
+	{ var = "conditionHonourbound", type = "check", label = "Are you Honourbound?", ifSkill = "Honourbound", tooltip = "While Honourbound you count as having maximum Valour.\nValour grants 1% more Armour and Evasion per Valour (40 maximum by default).", apply = function(val, modList, enemyModList)
+		modList:NewMod("Condition:Honourbound", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
+	end },
+	{ var = "valourStacks", type = "count", label = "Valour:", ifSkill = "Honourbound", tooltip = "Current Valour when not Honourbound. Valour grants 1% more Armour and Evasion per Valour.", apply = function(val, modList, enemyModList)
+		modList:NewMod("Multiplier:CurrentValour", "BASE", val, "Config", { type = "Condition", var = "Combat" })
+	end },
+	{ var = "honourboundValourPerSecond", type = "count", label = "Valour gained per second:", ifSkill = "Wave of Justice", defaultPlaceholderState = 2, tooltip = "Used for the Wave of Justice trigger rate. Honourbound grants 4 Valour every 2 seconds while a Rare or Unique monster is in your Presence (2 per second), plus 4 Valour per 10 Glory consumed." },
 	{ label = "Unbound Avatar:", ifSkill = "Unbound Avatar" },
 	{ var = "Unbound", type = "check", label = "Are you Unbound?", ifSkill = "Unbound Avatar", apply = function(val, modList, enemyModList)
 		modList:NewMod("Condition:Unbound", "FLAG", true, "Config")
@@ -1950,6 +1958,9 @@ Huge sets the radius to 11.
 	end },
 	{ var = "conditionEnemyOnConsecratedGround", type = "check", label = "Is the enemy on Consecrated Ground?", ifEnemyCond = "OnConsecratedGround", apply = function(val, modList, enemyModList)
 		enemyModList:NewMod("Condition:OnConsecratedGround", "FLAG", true, "Config", { type = "Condition", var = "Effective" })
+	end },
+	{ var = "conditionEnemyOnJaggedGround", type = "check", label = "Is the enemy on Jagged Ground?", ifEnemyCond = "OnJaggedGround", apply = function(val, modList, enemyModList)
+		enemyModList:NewMod("Condition:OnJaggedGround", "FLAG", true, "Config", { type = "Condition", var = "Effective" })
 	end },
 	{ var = "conditionEnemyHaveEnergyShield", type = "check", label = "Does the enemy have ^x88FFFFEnergy Shield^7?", ifEnemyCond = "HaveEnergyShield", apply = function(val, modList, enemyModList)
 		enemyModList:NewMod("Condition:HaveEnergyShield", "FLAG", true, "Config", { type = "Condition", var = "Effective" })

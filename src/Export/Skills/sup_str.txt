@@ -2031,6 +2031,11 @@ statMap = {
 
 #skill SupportJaggedGroundThreePlayer
 #set SupportJaggedGroundThreePlayer
+statMap = {
+	["jagged_ground_enemy_damage_taken_+%"] = {
+		mod("DamageTaken", "INC", nil, 0, 0, { type = "GlobalEffect", effectType = "Debuff" }, { type = "Condition", var = "OnJaggedGround" }),
+	},
+},
 #mods
 #skillEnd
 end

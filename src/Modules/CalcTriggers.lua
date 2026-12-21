@@ -1004,6 +1004,42 @@ local function doomBlastRate(env, actor, sourceData)
 	return rate, lines
 end
 
+---@param skill ActiveSkill
+local function isStrike(skill)
+	return skill.skillTypes[SkillType.Strike] and skill.skillTypes[SkillType.Attack]
+end
+
+-- Honourbound Blade. On reaching maximum Valour you become Honourbound; while Honourbound each Strike consumes Valour
+-- to trigger Wave of Justice and no Valour can be gained, so the waves come in bursts followed by a Valour refill
+---@param env Env
+---@param actor Actor
+---@param sourceData CachedSkillData
+local function waveOfJusticeRate(env, actor, sourceData)
+	local skill = actor.mainSkill
+	local strikeRate = sourceData.HitSpeed or sourceData.Speed
+	local cap = skill.skillData.cooldown and skill.skillData.cooldown > 0 and 1 / skill.skillData.cooldown or strikeRate
+	local waveRate = m_min(strikeRate, cap)
+	local maxValour = env.player.modDB:Sum("BASE", nil, "MaximumValour")
+	local perWave = 5
+	local empowerment = data.skills["HonourboundBladeEmpowermentPlayer"]
+	for _, stat in ipairs(empowerment and empowerment.statSets[1].constantStats or { }) do
+		if stat[1] == "honourbound_blade_consumes_X_valour_per_attack" then
+			perWave = stat[2]
+		end
+	end
+	local gain = env.configInput.honourboundValourPerSecond or 2
+	local waves = m_floor(maxValour / perWave)
+	if waves <= 0 or waveRate <= 0 then
+		return 0, { "No Valour to consume" }
+	end
+	local refill = gain > 0 and maxValour / gain or math.huge
+	local rate = waves / (waves / waveRate + refill)
+	return rate, {
+		s_format("%d ^8(Waves per Honourbound: %d maximum Valour / %d Valour per Strike)", waves, maxValour, perWave),
+		s_format("/ (%d / %.2f + %d / %.2f) ^8(Strikes while Honourbound at min(Strike rate, cooldown cap), then refill at Valour per second)", waves, waveRate, maxValour, gain),
+	}
+end
+
 -- Doedre's Undoing. Each active Cursed Ground area spawns a frog
 ---@param env Env
 ---@param actor Actor
@@ -1076,6 +1112,8 @@ end
 ---@type table<string, TriggerConfig>
 local configTable = {
 	["PlagueBearerNovaPlayer"] = { triggerHandler = plagueBearer },
+	-- Knight. Strikes you use while Honourbound
+	["HonourboundBladeShockwavePlayer"] = { sourceCond = isStrike, sourceRate = waveOfJusticeRate },
 	-- Unless the wording excludes them, triggered skills can trigger these. Energy can't be gained from triggered skills
 	-- Invoker
 	["ElementalExpressionTriggeredPlayer"] = {

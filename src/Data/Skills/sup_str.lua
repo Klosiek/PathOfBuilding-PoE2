@@ -10840,6 +10840,11 @@ skills["SupportJaggedGroundThreePlayer"] = {
 			label = "Unstable Ground",
 			incrementalEffectiveness = 0.054999999701977,
 			statDescriptionScope = "gem_stat_descriptions",
+			statMap = {
+				["jagged_ground_enemy_damage_taken_+%"] = {
+					mod("DamageTaken", "INC", nil, 0, 0, { type = "GlobalEffect", effectType = "Debuff" }, { type = "Condition", var = "OnJaggedGround" }),
+				},
+			},
 			baseFlags = {
 			},
 			constantStats = {
