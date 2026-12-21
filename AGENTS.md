@@ -1,3 +1,5 @@
+> **Using the app (not developing it)?** Read [AI_GUIDE.md](AI_GUIDE.md): `ai/pobai.py` loads builds and computes DPS/EHP what-ifs from the command line.
+
 # Contributing to Path of Building for Path of Exile 2
 
 ## Pull request authorship

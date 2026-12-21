@@ -188,7 +188,8 @@ local mergeStatsSpec = {
 local function mergeFullDPSPass(fullDPS, sources, pass)
 	for _, actor in ipairs(pass.actors) do
 		local out = actor.out
-		if out.TotalDPS and out.TotalDPS > 0 then
+		-- Skip non-finite results (e.g. triggered skills with no trigger rate) so one skill cannot turn Full DPS into inf/nan
+		if out.TotalDPS and out.TotalDPS > 0 and out.TotalDPS < math.huge then
 			t_insert(fullDPS.skills, { name = actor.name, dps = out.TotalDPS, count = actor.count, trigger = actor.trigger, skillPart = actor.skillPart })
 			fullDPS.combinedDPS = fullDPS.combinedDPS + out.TotalDPS * actor.count
 		end

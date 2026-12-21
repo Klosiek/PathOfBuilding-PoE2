@@ -1361,7 +1361,7 @@
 	<File name="Modules/CalcFormat.lua" part="program" sha1="eacfddab6dc96067db1822b48d906d20d25708dc" />
 	<File name="Modules/CalcOffence.lua" part="program" sha1="19b4a4cfe96ea1bade9fd9902dafb82b669a209b" />
 	<File name="Modules/CalcPerform.lua" part="program" sha1="054467c082d55638cf0a2d6080255a0244844791" />
-	<File name="Modules/Calcs.lua" part="program" sha1="f3db149a3b24a1a690d63aa5e687ff9d603c6b10" />
+	<File name="Modules/Calcs.lua" part="program" sha1="35aa54e300fe066bbffee71393b1d2cd1d74cff4" />
 	<File name="Modules/CalcSections.lua" part="program" sha1="1475f60e6b86602fa761e8d0efd7b011684d8510" />
 	<File name="Modules/CalcSetup.lua" part="program" sha1="53dc03bd0042da924e4301fe3346984694319729" />
 	<File name="Modules/CalcTools.lua" part="program" sha1="1a2452220c960e2bf3dc3182ea8c778829366eb3" />
