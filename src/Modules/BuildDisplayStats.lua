@@ -87,6 +87,8 @@ local displayStats = {
 	{ stat = "PoisonDamage", label = "Total Damage per Poison", fmt = ".1f", compPercent = true, flag = "showAverage" },
 	{ stat = "WithPoisonDPS", label = "Total DPS inc. Poison", fmt = ".1f", compPercent = true, flag = "notAverage", condFunc = function(v,o) return v ~= o.TotalDPS and (o.TotalDot or 0) == 0 and (o.IgniteDPS or 0) == 0 and (o.ImpaleDPS or 0) == 0 and (o.BleedDPS or 0) == 0 end },
 	{ stat = "DecayDPS", label = "Decay DPS", fmt = ".1f", compPercent = true },
+	{ stat = "HeraldDecayPerSecond", label = "Herald Decay/s", fmt = ".1f", compPercent = true, condFunc = function(v,o) return v > 0 end },
+	{ stat = "HeraldExplosionDPS", label = "Herald Explosion DPS", fmt = ".1f", compPercent = true, condFunc = function(v,o) return v > 0 end },
 	{ stat = "DecayInflictedTotal", label = "Decay Inflicted/s", fmt = ".1f", compPercent = true, flag = "decayInteraction", condFunc = function(v,o) return v > 0 end },
 	{ stat = "DecayUptimeRatio", label = "Decay Uptime", fmt = "d%%", flag = "removesDecay" },
 	{ stat = "TotalDotDPS", label = "Total DoT DPS", fmt = ".1f", compPercent = true, condFunc = function(v,o) return o.showTotalDotDPS or ( v ~= o.TotalDot and v ~= o.TotalPoisonDPS and v ~= o.CausticGroundDPS and v ~= (o.TotalIgniteDPS or o.IgniteDPS) and v ~= o.BurningGroundDPS and v ~= o.BleedDPS) end, warnFunc = function(v) return v >= data.misc.DotDpsCap and "DoT DPS exceeds in game limit" end },

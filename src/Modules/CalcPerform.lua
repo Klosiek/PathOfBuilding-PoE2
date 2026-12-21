@@ -266,10 +266,48 @@ local function getDecaySkillData(env, activeSkill)
 	return cache.skillData
 end
 
+-- Herald of Chayula (1.0): the "Non-Herald Attack Hits inflict Decay" value lives in the Buff stat set, which is not
+-- the calculated stat set when the Explosion or Dreamer's Wrath is selected, so read it from that stat set directly
+local function applyHeraldDecayOnHit(env)
+	local modDB = env.modDB
+	if modDB:Sum("BASE", nil, "DecayOnNonHeraldAttackHit") > 0 then
+		return
+	end
+	for _, activeSkill in ipairs(env.player.activeSkillList) do
+		local activeEffect = activeSkill.activeEffect
+		local grantedEffect = activeEffect.grantedEffect
+		if grantedEffect and not grantedEffect.support and grantedEffect.statSets and activeSkill.skillTypes[SkillType.Herald] then
+			for _, statSet in ipairs(grantedEffect.statSets) do
+				local has = false
+				for _, stat in ipairs(statSet.stats or { }) do
+					if stat == "skill_grants_apply_X_decay_on_hit_with_non_herald_attacks" then
+						has = true
+					end
+				end
+				if has then
+					local modList = new("ModList")
+					calcs.mergeSkillInstanceMods(env, modList, activeEffect, statSet)
+					local value = 0
+					for _, mod in ipairs(modList) do
+						if mod.name == "DecayOnNonHeraldAttackHit" then
+							value = value + mod.value
+						end
+					end
+					if value > 0 then
+						modDB:NewMod("DecayOnNonHeraldAttackHit", "BASE", value, grantedEffect.name)
+						return
+					end
+				end
+			end
+		end
+	end
+end
+
 -- Totals the Decay inflicted and removed per second by the player's skills, and how much of the time the enemy has Decay left
 -- Decay from multiple uses of the same skill does not stack
 local function doDecay(env)
 	local modDB = env.modDB
+	applyHeraldDecayOnHit(env)
 	local output = env.player.output
 	local breakdown = env.player.breakdown
 	local inflictedBySkill, removedBySkill, skillOrder = { }, { }, { }

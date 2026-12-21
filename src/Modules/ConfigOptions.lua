@@ -1278,6 +1278,9 @@ Huge sets the radius to 11.
 	{ var = "conditionInStealth", type = "check", label = "Are you in Stealth?", ifCond = "InStealth", apply = function(val, modList, enemyModList)
 		modList:NewMod("Condition:InStealth", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
 	end },
+	{ var = "conditionAmbushing", type = "check", label = "Is the Attack Ambushing?", ifCond = "Ambushing", tooltip = "An Attack is Ambushing if it is used while you are in Stealth and causes you to break Stealth.\nAmbushing Hits and mods for Ambushing Skills apply to every Hit of the calculated Attack.", apply = function(val, modList, enemyModList)
+		modList:NewMod("Condition:Ambushing", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
+	end },
 	{ var = "conditionStealthBrokenRecently", type = "check", label = "Has Stealth broken Recently?", ifCond = "StealthBrokenRecently", apply = function(val, modList, enemyModList)
 		modList:NewMod("Condition:StealthBrokenRecently", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
 	end },
@@ -1574,6 +1577,8 @@ Huge sets the radius to 11.
 	end },
 	{ var = "conditionImpaledRecently", type = "check", ifCond = "ImpaledRecently", label = "Impaled an enemy recently?", apply = function(val, modList, enemyModLIst)
 		modList:NewMod("Condition:ImpaledRecently", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
+	end },
+	{ var = "heraldDecayPerSecond", type = "count", label = "Decay Consumed per second (Herald of Chayula):", ifSkill = "Herald of Chayula", tooltip = "Herald of Chayula's explosions deal 1 Chaos damage per Decay Consumed.\nBy default this is the Decay inflicted per second by the main skill and every Attack with \"Include in Full DPS\" ticked,\nassuming Killing Blows or Dreamer's Wrath Consume all of it. Enter a value to override.", apply = function(val, modList, enemyModList)
 	end },
 	{ var = "impaleExtractionRate", type = "count", label = "Impales Extracted per second (override):", ifFlag = "impale", tooltip = "By default this is calculated from Attack Hits that cannot inflict Impale:\nthe main skill (e.g. its non-impaling weapon) and every skill with \"Include in Full DPS\" ticked\n(minions such as Ravenous Swarm, triggered skills such as Repulsion or Rain of Blades).\nThe strongest Impales are Extracted first. Enter a value to override the calculation.", apply = function(val, modList, enemyModList)
 	end },

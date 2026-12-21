@@ -158,7 +158,7 @@ end
 
 -- Output fields harvested from each Full DPS calc pass; captured into plain snapshot
 -- tables so that cached passes can be merged identically to freshly computed ones
-local harvestFields = { "TotalDPS", "BleedDPS", "IgniteDPS", "BurningGroundDPS", "PoisonDPS", "CausticGroundDPS", "ImpaleDPS", "ImpalesPerSecond", "ImpaleExtractionsPerSecond", "ImpaleExtractionRateFromCooldown", "DecayDPS", "TotalDot", "CullMultiplier" }
+local harvestFields = { "TotalDPS", "BleedDPS", "IgniteDPS", "BurningGroundDPS", "PoisonDPS", "CausticGroundDPS", "ImpaleDPS", "ImpalesPerSecond", "ImpaleExtractionsPerSecond", "ImpaleExtractionRateFromCooldown", "HeraldDecayPerSecond", "HeraldExplosionDamagePerDecay", "DecayDPS", "TotalDot", "CullMultiplier" }
 local function captureFields(output)
 	local captured = { }
 	for _, field in ipairs(harvestFields) do
@@ -181,6 +181,8 @@ local mergeStatsSpec = {
 	{ key = "NecroticPoisonDPS", target = "necroticPoisonDPS", mode = "add", scaled = true },
 	{ key = "CausticGroundDPS", target = "causticGroundDPS", mode = "max" },
 	{ key = "DecayDPS", target = "decayDPS", mode = "add" },
+	{ key = "HeraldDecayPerSecond", target = "heraldDecayPerSecond", mode = "add", scaled = true },
+	{ key = "HeraldExplosionDamagePerDecay", target = "heraldExplosionPerDecay", mode = "max" },
 	{ key = "CullMultiplier", target = "cullingMulti", mode = "cull" },
 }
 
@@ -323,7 +325,25 @@ function calcs.allocateImpaleExtraction(pool, generators)
 end
 
 -- Cap the main skill's Impale DPS by the Extraction available from itself and the Full DPS skills
+-- Herald of Chayula explosions as the main skill: Consume the Decay inflicted by the Full DPS Attacks
+function calcs.applyHeraldExplosion(env, fullDPS)
+	local output = env.player.output
+	if not output.HeraldExplosionDamagePerDecay or (env.configInput and env.configInput.heraldDecayPerSecond) then
+		return
+	end
+	local decayRate = (fullDPS and fullDPS.heraldDecayPerSecond or 0) + (output.HeraldDecayPerSecond or 0)
+	output.HeraldDecayConsumedPerSecond = decayRate
+	output.HeraldExplosionDPS = output.HeraldExplosionDamagePerDecay * decayRate
+	output.TotalDPS = output.HeraldExplosionDPS
+	local breakdown = env.player.breakdown
+	if breakdown and breakdown.HeraldExplosionDPS then
+		breakdown.HeraldExplosionDPS[2] = s_format("x %.1f ^8(Decay Consumed per second, from Attacks with \"Include in Full DPS\")", decayRate)
+		breakdown.HeraldExplosionDPS[3] = s_format("= %.1f ^8Explosion DPS", output.HeraldExplosionDPS)
+	end
+end
+
 function calcs.applyImpaleExtraction(env, fullDPS)
+	calcs.applyHeraldExplosion(env, fullDPS)
 	local output = env.player.output
 	local mainSkill = env.player.mainSkill
 	if not mainSkill or not output.ImpaleDPSUncapped then
@@ -425,6 +445,8 @@ function calcs.calcFullDPS(build, mode, override, specEnv)
 		burningGroundDPS = 0,
 		bleedDPS = 0,
 		decayDPS = 0,
+		heraldDecayPerSecond = 0,
+		heraldExplosionPerDecay = 0,
 		dotDPS = 0,
 		cullingMulti = 0
 	}
@@ -585,6 +607,12 @@ function calcs.calcFullDPS(build, mode, override, specEnv)
 	if fullDPS.impaleDPS > 0 then
 		t_insert(fullDPS.skills, { name = "Full Impale DPS", dps = fullDPS.impaleDPS, count = 1 })
 		fullDPS.combinedDPS = fullDPS.combinedDPS + fullDPS.impaleDPS
+	end
+	if fullDPS.heraldExplosionPerDecay > 0 and fullDPS.heraldDecayPerSecond > 0 and not (fullEnv.configInput and fullEnv.configInput.heraldDecayPerSecond) then
+		-- Herald of Chayula explosions Consume the Decay inflicted by the Full DPS Attacks (the explosion pass itself has no Decay source)
+		fullDPS.heraldExplosionDPS = fullDPS.heraldExplosionPerDecay * fullDPS.heraldDecayPerSecond
+		t_insert(fullDPS.skills, { name = "Herald of Chayula Explosions", dps = fullDPS.heraldExplosionDPS, count = 1 })
+		fullDPS.combinedDPS = fullDPS.combinedDPS + fullDPS.heraldExplosionDPS
 	end
 	if fullDPS.decayDPS > 0 then
 		t_insert(fullDPS.skills, { name = "Full Decay DPS", dps = fullDPS.decayDPS, count = 1 })

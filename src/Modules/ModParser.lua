@@ -1916,6 +1916,9 @@ local modTagList = {
 	["while you have cat's stealth"] = { tag = { type = "Condition", var = "AffectedByCat'sStealth" } },
 	["while in stealth"] = { tag = { type = "Condition", var = "InStealth" } },
 	["if stealth has broken recently"] = { tag = { type = "Condition", var = "StealthBrokenRecently" } },
+	["with ambushing skills"] = { tagList = { { type = "Condition", var = "Ambushing" }, { type = "SkillType", skillType = SkillType.Attack } } },
+	["for ambushing hits"] = { tagList = { { type = "Condition", var = "Ambushing" }, { type = "SkillType", skillType = SkillType.Attack } } },
+	["with ambushing hits"] = { tagList = { { type = "Condition", var = "Ambushing" }, { type = "SkillType", skillType = SkillType.Attack } } },
 	["while you have cat's agility"] = { tag = { type = "Condition", var = "AffectedByCat'sAgility" } },
 	["while you have avian's might"] = { tag = { type = "Condition", var = "AffectedByAvian'sMight" } },
 	["while you have avian's flight"] = { tag = { type = "Condition", var = "AffectedByAvian'sFlight" } },
@@ -4299,6 +4302,12 @@ local specialModList = {
 		mod("Damage", "INC", num, nil, 0, KeywordFlag.Bleed, { type = "ActorCondition", actor = "enemy", var = "Poisoned" })
 	} end,
 	-- Poison
+	["(%a+) damage from hits also contributes to poison magn?i?t?i?u?d?e?"] = function(_, damageType) return { flag(firstToUpper(damageType) .. "CanPoison") } end,
+	["(%a+) damage from hits also contributes to poison magntiude"] = function(_, damageType) return { flag(firstToUpper(damageType) .. "CanPoison") } end,
+	["melee critical hits poison the enemy"] = { mod("PoisonChance", "BASE", 100, nil, ModFlag.Melee, { type = "Condition", var = "CriticalStrike" }) },
+	["ambushing hits inflict poison"] = { mod("PoisonChance", "BASE", 100, { type = "Condition", var = "Ambushing" }) },
+	["poison inflicted with this weapon is necrotic"] = { flag("PoisonIsNecrotic", { type = "Condition", var = "{Hand}Attack" }, { type = "SkillType", skillType = SkillType.NonWeaponAttack, neg = true }) },
+	["cannot inflict non%-necrotic poison on targets already inflicted with non%-necrotic poison"] = { flag("PoisonLimitedToOne") },
 	["y?o?u?r? ?fire damage can poison"] = { flag("FireCanPoison") },
 	["y?o?u?r? ?cold damage can poison"] = { flag("ColdCanPoison") },
 	["y?o?u?r? ?lightning damage can poison"] = { flag("LightningCanPoison") },

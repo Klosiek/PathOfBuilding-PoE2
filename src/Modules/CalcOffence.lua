@@ -5712,7 +5712,7 @@ function calcs.offence(env, actor, activeSkill)
 			-- We will be using a weighted average calculation
 			local maxStacks = 1
 			local gasCloud = ailment == "Poison" and skillFlags.gasCloudPoison
-			local necrotic = ailment == "Poison" and skillFlags.necroticPoison
+			local necrotic = ailment == "Poison" and (skillFlags.necroticPoison or skillModList:Flag(cfg, "PoisonIsNecrotic"))
 			if gasCloud then
 				globalOutput.GasCloudPoison = true
 			elseif necrotic then
@@ -5722,6 +5722,10 @@ function calcs.offence(env, actor, activeSkill)
 			elseif skillModList:Flag(skillCfg, ailment .. "CanStack") then
 				skillFlags[ailment:lower() .. "CanStack"] = true
 				maxStacks = skillModList:Override(cfg, ailment .. "Stacks") or ((maxStacks + skillModList:Sum("BASE", cfg, ailment .. "Stacks")) * skillModList:More(cfg, ailment .. "Stacks"))
+				if ailment == "Poison" and skillModList:Flag(cfg, "PoisonLimitedToOne") then
+					-- Lethal Venom: a second non-Necrotic Poison cannot be inflicted while one is active
+					maxStacks = 1
+				end
 			end
 			globalOutput[ailment .. "StacksMax"] = maxStacks
 
@@ -6961,6 +6965,59 @@ function calcs.offence(env, actor, activeSkill)
 			extractPerHit = handExtract(output.MainHand and output.MainHand.ImpaleExtractPerHit and output.MainHand or output)
 		end
 		output.ImpaleExtractionsPerSecond = extractPerHit * rate
+	end
+	do
+		-- Herald of Chayula (1.0): Decay inflicted per second by this skill's non-Herald Attack Hits
+		local decayPerHit = skillModList:Sum("BASE", nil, "DecayOnNonHeraldAttackHit")
+		if decayPerHit > 0 and skillFlags.hit and activeSkill.skillTypes[SkillType.Attack] and not activeSkill.skillTypes[SkillType.Herald] and not skillData.damagePerDecayConsumed and not (activeSkill.activeEffect.grantedEffect.id or ""):match("^HeraldOfChayula") then
+			decayPerHit = decayPerHit * calcLib.mod(skillModList, skillCfg, "DecayInflicted")
+			local rate = (output.HitSpeed or output.Speed or 0) * (output.DpsMultiplier or 1) * quantityMultiplier
+			if skillData.showAverage then
+				rate = 0
+			end
+			local isTriggered = skillData.triggered or activeSkill.skillTypes[SkillType.Triggered] or activeSkill.skillTypes[SkillType.InbuiltTrigger]
+			if rate == 0 and isTriggered and output.Cooldown and output.Cooldown > 0 then
+				rate = 1 / output.Cooldown * quantityMultiplier
+			end
+			if rate ~= rate or rate == m_huge then
+				rate = 0
+			end
+			output.HeraldDecayPerHit = decayPerHit
+			output.HeraldDecayPerSecond = decayPerHit * (output.HitChance or 100) / 100 * rate
+			if breakdown then
+				breakdown.HeraldDecayPerSecond = {
+					s_format("%.1f ^8(Decay per Hit, incl. increased Decay inflicted)", decayPerHit),
+					s_format("x %.2f ^8(chance to hit)", (output.HitChance or 100) / 100),
+					s_format("x %.2f ^8(hits per second)", rate),
+					s_format("= %.1f ^8Decay inflicted per second", output.HeraldDecayPerSecond),
+				}
+			end
+		end
+	end
+	if skillData.damagePerDecayConsumed then
+		-- Herald of Chayula explosion: deals 1 Chaos damage per Decay Consumed, so its damage over time equals
+		-- the Decay inflicted per second (all Decay is assumed to be Consumed) times the damage per Decay
+		-- Flat added damage (e.g. "Adds X to Y Lightning Damage to Attacks") is added once per explosion, not per Decay,
+		-- so take it out of the base before working out the damage of one Decay
+		local flatAdded = 0
+		for _, damageType in ipairs(dmgTypeList) do
+			flatAdded = flatAdded + (skillModList:Sum("BASE", skillCfg, damageType .. "Min") + skillModList:Sum("BASE", skillCfg, damageType .. "Max")) / 2
+		end
+		local perDecay = output.AverageDamage / (skillData.damagePerDecayConsumed + flatAdded)
+		local override = env.configInput and env.configInput.heraldDecayPerSecond
+		local decayRate = override or env.player.heraldDecayPerSecond or 0
+		output.HeraldExplosionDamagePerDecay = perDecay
+		output.HeraldDecayConsumedPerSecond = decayRate
+		output.HeraldExplosionDPS = perDecay * decayRate
+		output.TotalDPS = output.HeraldExplosionDPS
+		skillFlags.heraldExplosion = true
+		if breakdown then
+			breakdown.HeraldExplosionDPS = {
+				s_format("%.3f ^8(damage per Decay Consumed, after enemy mitigation)", perDecay),
+				s_format("x %.1f ^8(Decay Consumed per second%s)", decayRate, override and ", set in Configuration" or ", from Attacks with \"Include in Full DPS\""),
+				s_format("= %.1f ^8Explosion DPS", output.HeraldExplosionDPS),
+			}
+		end
 	end
 	if skillFlags.impale then
 		-- Impales generated per second by this skill, each Extracted by another Hit

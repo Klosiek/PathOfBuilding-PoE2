@@ -133,6 +133,15 @@ return function(mod, flag, skill)
 	skill("ChaosDotIfDecay", nil),
 	div = 60,
 },
+-- Herald of Chayula (1.0): non-Herald Attack Hits inflict Decay; explosions deal 1 Chaos damage per Decay Consumed
+["skill_grants_apply_X_decay_on_hit_with_non_herald_attacks"] = {
+	mod("DecayOnNonHeraldAttackHit", "BASE", nil, 0, 0, { type = "GlobalEffect", effectType = "Buff" }),
+},
+["skill_deal_X_chaos_damage_per_decay_consumed"] = {
+	skill("ChaosMin", nil),
+	skill("ChaosMax", nil),
+	skill("damagePerDecayConsumed", nil),
+},
 ["support_decay_decay_inflicted_+%_final"] = {
 	mod("DecayInflicted", "MORE", nil),
 },

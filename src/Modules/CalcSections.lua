@@ -1225,6 +1225,21 @@ return {
 	}, },
 } }
 } },
+{ 1, "HeraldOfChayula", 1, colorCodes.OFFENCE, {{ defaultCollapsed = false, label = "Herald of Chayula", data = {
+	{ label = "Decay per Hit", haveOutput = "HeraldDecayPerHit", { format = "{1:output:HeraldDecayPerHit}",
+		{ label = "Player modifiers", modName = "DecayInflicted", cfg = "skill" },
+		{ label = "Herald", modName = "DecayOnNonHeraldAttackHit" },
+	}, },
+	{ label = "Decay Inflicted", haveOutput = "HeraldDecayPerSecond", { format = "{1:output:HeraldDecayPerSecond}/s",
+		{ breakdown = "HeraldDecayPerSecond" },
+	}, },
+	{ label = "Dmg per Decay", haveOutput = "HeraldExplosionDamagePerDecay", { format = "{3:output:HeraldExplosionDamagePerDecay}", }, },
+	{ label = "Decay Consumed", haveOutput = "HeraldExplosionDamagePerDecay", { format = "{1:output:HeraldDecayConsumedPerSecond}/s", }, },
+	{ label = "Explosion DPS", haveOutput = "HeraldExplosionDamagePerDecay", { format = "{1:output:HeraldExplosionDPS}",
+		{ breakdown = "HeraldExplosionDPS" },
+	}, },
+} }
+} },
 { 1, "DecayDebuff", 1, colorCodes.OFFENCE, {{ defaultCollapsed = false, label = "Decay Debuff", data = {
 	extra = "{0:output:DecayUptimeRatio}% uptime",
 	flag = "decayInteraction",
