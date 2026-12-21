@@ -56,5 +56,9 @@ jobs:
 
           Changes are listed in the commits since the previous release. AI / command line usage: see AI_GUIDE.md (requires Python 3 and LuaJIT 2.1).
           MD
-          gh release create "$TAG" dist/PoB2-portable.zip -R "$GITHUB_REPOSITORY" \
-            --title "PoB2 $TAG" --notes-file notes.md --generate-notes
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/PoB2-portable.zip -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/PoB2-portable.zip -R "$GITHUB_REPOSITORY" \
+              --title "PoB2 $TAG" --notes-file notes.md --generate-notes
+          fi

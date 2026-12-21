@@ -6,8 +6,26 @@
   <img alt="Items tab" src="https://github.com/user-attachments/assets/de8e6dc0-1e1a-46c5-b8a4-18877e67d48d" width="48%" />
 </p>
 
+> **This is an extended fork** of [PathOfBuildingCommunity/PathOfBuilding-PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) for PoE2 1.0.
+> Additions: PoE2 1.0 Impale (Spectral and Electrified Impales, automatic Impales Extracted per second),
+> Verisium Manifestation minions, and AI / command line support (see below). The app updates only from this fork (branch `main`).
+
 ## Download
-Head over to the [Releases](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases) page to download the install wizard or portable zip.
+Head over to the [Releases](https://github.com/Klosiek/PathOfBuilding-PoE2/releases) page and download `PoB2-portable.zip`.
+Unzip it anywhere and run `Path of Building-PoE2.exe`.
+
+## AI support
+This fork can be driven entirely from the command line, so AI assistants (Claude, ChatGPT, Codex, etc.) and scripts
+can calculate builds without the UI. Every command takes a PoB code, an XML file or a pobb.in / poe.ninja / pastebin link and prints JSON.
+
+* `python ai/pobai.py stats BUILD --skill "Whirling Blades" --boss pinnacle`: DPS, EHP, resistances and other main numbers
+* `python ai/pobai.py compare BUILD --variants variants.json`: what-if comparisons (items, gems, passives, config, custom mods)
+* `python ai/pobai.py weights BUILD`: stat weights (how much DPS / EHP each stat gives)
+* `python ai/pobai.py tree BUILD --max-points 6`: best passives per point
+* `python ai/pobai.py list skills|items|config|node BUILD`: what is in the build and which config options exist
+
+Requirements: Python 3 and LuaJIT 2.1. Run `python ai/pobai.py setup` once.
+Full guide for AI agents, scenario format and roadmap: [AI_GUIDE.md](AI_GUIDE.md).
 
 ## Features
 * Comprehensive offence + defence calculations:
