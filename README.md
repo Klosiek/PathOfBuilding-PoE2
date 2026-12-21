@@ -8,7 +8,8 @@
 
 > **This is an extended fork** of [PathOfBuildingCommunity/PathOfBuilding-PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) for PoE2 1.0.
 > Additions: PoE2 1.0 Impale (Spectral and Electrified Impales, automatic Impales Extracted per second),
-> Verisium Manifestation minions, and AI / command line support (see below). The app updates only from this fork (branch `main`).
+> Verisium Manifestation minions, Herald of Chayula Decay and explosions, PoE2 1.0 poison mods (elemental damage contributing to Poison,
+> Necrotic Poison from weapons, Lethal Venom limit, Ambush), and AI / command line support (see below). The app updates only from this fork (branch `main`).
 
 ## Download
 Head over to the [Releases](https://github.com/Klosiek/PathOfBuilding-PoE2/releases) page and download `PoB2-portable.zip`.

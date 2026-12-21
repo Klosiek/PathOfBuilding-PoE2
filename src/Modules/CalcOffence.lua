@@ -6412,7 +6412,14 @@ function calcs.offence(env, actor, activeSkill)
 			local impaleChance = m_min(skillModList:Sum("BASE", cfg, "ImpaleChance"), 100)
 			output.ImpaleChance = impaleCount > 0 and 100 or impaleChance
 			local impalesPerHit = impaleCount > 0 and impaleCount or impaleChance / 100
+			if impalesPerHit > 0 then
+				-- "Impaling Hits ... Impale +N times": only adds to Hits that already Impale
+				impalesPerHit = impalesPerHit + skillModList:Sum("BASE", cfg, "ImpaleCountExtra") * m_min(impalesPerHit, 1)
+			end
 			local physStored = output.PhysicalStoredCombinedAvg or 0
+			if skillModList:Flag(cfg, "ImpaleCountsColdAsPhysical") then
+				physStored = physStored + (output.ColdStoredCombinedAvg or 0)
+			end
 			local canImpale = impalesPerHit > 0 and not skillModList:Flag(cfg, "CannotImpale")
 			-- Attack Hits that cannot inflict Impale Extract one (plus additional/Surpassing chance)
 			if (skillFlags.attack or activeSkill.skillTypes[SkillType.Attack]) and skillFlags.hit and not canImpale and not skillModList:Flag(cfg, "CannotExtractImpale") then
