@@ -4281,6 +4281,7 @@ local specialModList = {
 	["impales inflicted with this weapon are electrified"] = { flag("ImpalesElectrified", { type = "Condition", var = "{Hand}Attack" }, { type = "SkillType", skillType = SkillType.Attack }) },
 	["impales inflicted are spectral"] = { flag("ImpalesSpectral") },
 	["impales you inflict are spectral"] = { flag("ImpalesSpectral") },
+	["(%d+)%% surpassing chance to extract an additional impale"] = function(num) return { mod("ImpaleExtractChance", "BASE", num) } end,
 	["you can apply %+(%d+) maximum impales on targets"] = function(num) return { mod("ImpaleStacksMax", "BASE", num) } end,
 	["(%d+)%% increased impale magnitude per impale you have extracted in the past 8 seconds, up to (%d+)%%"] = function(num, _, limit) return {
 		mod("ImpaleEffect", "INC", num, { type = "Multiplier", var = "ImpalesExtractedPast8Sec", limit = tonumber(limit), limitTotal = true })

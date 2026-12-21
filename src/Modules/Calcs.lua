@@ -8,6 +8,7 @@ local ipairs = ipairs
 local t_insert = table.insert
 local s_format = string.format
 local m_min = math.min
+local m_max = math.max
 local m_ceil = math.ceil
 
 ---@class Calcs
@@ -96,6 +97,8 @@ function calcs.getMiscCalculator(build)
 	-- so accelerated calls can reuse results for skills whose inputs are unchanged
 	local fullDPSStore = { }
 	local fullDPS = calcs.calcFullDPS(build, "CALCULATOR", {}, { cachedPlayerDB = cachedPlayerDB, cachedEnemyDB = cachedEnemyDB, cachedMinionDB = cachedMinionDB, env = nil, fullDPSCache = { store = fullDPSStore, capture = true }})
+	local baseFullDPS = fullDPS
+	calcs.applyImpaleExtraction(env, fullDPS)
 	local usedFullDPS = #fullDPS.skills > 0
 	if usedFullDPS then
 		env.player.output.SkillDPS = fullDPS.skills
@@ -125,9 +128,12 @@ function calcs.getMiscCalculator(build)
 			calcs.perform(fastEnv, fastCalcOptions.skipEHP)
 			if useFullDPS ~= false and usedFullDPS then
 				local fullDPS = calcs.calcFullDPS(build, "CALCULATOR", override, { cachedPlayerDB = cachedPlayerDB, cachedEnemyDB = cachedEnemyDB, cachedMinionDB = cachedMinionDB, env = nil, triggerSourceCache = fastEnv.triggerSourceCache })
+				calcs.applyImpaleExtraction(fastEnv, fullDPS)
 				fastEnv.player.output.SkillDPS = fullDPS.skills
 				fastEnv.player.output.FullDPS = fullDPS.combinedDPS
 				fastEnv.player.output.FullDotDPS = fullDPS.TotalDotDPS
+			else
+				calcs.applyImpaleExtraction(fastEnv, baseFullDPS)
 			end
 			return fastEnv.player.output
 		end
@@ -139,9 +145,12 @@ function calcs.getMiscCalculator(build)
 			-- without this, FullDPS increase/decrease when for node/item/gem comparison would be all 0 as it would be comparing
 			-- A with A (due to cache reuse) instead of A with B
 			local fullDPS = calcs.calcFullDPS(build, "CALCULATOR", override, { cachedPlayerDB = cachedPlayerDB, cachedEnemyDB = cachedEnemyDB, cachedMinionDB = cachedMinionDB, env = nil, triggerSourceCache = env.triggerSourceCache })
+			calcs.applyImpaleExtraction(env, fullDPS)
 			env.player.output.SkillDPS = fullDPS.skills
 			env.player.output.FullDPS = fullDPS.combinedDPS
 			env.player.output.FullDotDPS = fullDPS.TotalDotDPS
+		else
+			calcs.applyImpaleExtraction(env, baseFullDPS)
 		end
 		return env.player.output
 	end, env.player.output
@@ -149,7 +158,7 @@ end
 
 -- Output fields harvested from each Full DPS calc pass; captured into plain snapshot
 -- tables so that cached passes can be merged identically to freshly computed ones
-local harvestFields = { "TotalDPS", "BleedDPS", "IgniteDPS", "BurningGroundDPS", "PoisonDPS", "CausticGroundDPS", "ImpaleDPS", "DecayDPS", "TotalDot", "CullMultiplier" }
+local harvestFields = { "TotalDPS", "BleedDPS", "IgniteDPS", "BurningGroundDPS", "PoisonDPS", "CausticGroundDPS", "ImpaleDPS", "ImpalesPerSecond", "ImpaleExtractionsPerSecond", "ImpaleExtractionRateFromCooldown", "DecayDPS", "TotalDot", "CullMultiplier" }
 local function captureFields(output)
 	local captured = { }
 	for _, field in ipairs(harvestFields) do
@@ -171,7 +180,6 @@ local mergeStatsSpec = {
 	{ key = "GasCloudPoisonDPS", target = "gasCloudPoisonDPS", mode = "max" },
 	{ key = "NecroticPoisonDPS", target = "necroticPoisonDPS", mode = "add", scaled = true },
 	{ key = "CausticGroundDPS", target = "causticGroundDPS", mode = "max" },
-	{ key = "ImpaleDPS", target = "impaleDPS", mode = "add", scaled = true },
 	{ key = "DecayDPS", target = "decayDPS", mode = "add" },
 	{ key = "CullMultiplier", target = "cullingMulti", mode = "cull" },
 }
@@ -200,6 +208,12 @@ local function mergeFullDPSPass(fullDPS, sources, pass)
 					fullDPS[stat.target] = value
 				end
 			end
+		end
+		if (out.ImpaleExtractionsPerSecond or 0) > 0 then
+			t_insert(fullDPS.impaleExtractors, { name = actor.skillPart and actor.skillPart ~= "" and (actor.name .. " (" .. actor.skillPart .. ")") or actor.name, rate = out.ImpaleExtractionsPerSecond * actor.count, key = actor.key, fromCooldown = out.ImpaleExtractionRateFromCooldown })
+		end
+		if (out.ImpalesPerSecond or 0) > 0 and (out.ImpaleDPS or 0) > 0 then
+			t_insert(fullDPS.impaleGenerators, { name = actor.name, rate = out.ImpalesPerSecond * actor.count, dps = out.ImpaleDPS * actor.count, key = actor.key })
 		end
 		if out.TotalDot and out.TotalDot > 0 and actor.dotScale then
 			fullDPS.dotDPS = fullDPS.dotDPS + out.TotalDot * actor.dotScale
@@ -274,6 +288,105 @@ local function findActiveSkillInEnv(env, sourceSkill)
 	end
 end
 
+-- Impale extraction (PoE2 1.0): Impales only deal damage when another Attack Hit Extracts them.
+-- Extraction comes from the main skill (e.g. its non-impaling weapon) and every skill included in Full DPS.
+function calcs.impaleSkillKey(activeSkill)
+	return tostring(activeSkill.socketGroup or "") .. ":" .. activeSkill.activeEffect.grantedEffect.id .. ":" .. tostring(activeSkill.skillPart or "")
+end
+
+function calcs.impaleExtractionPool(env, extractors)
+	local override = env.configInput and env.configInput.impaleExtractionRate
+	if override and override > 0 then
+		return override, true
+	end
+	local pool = 0
+	for _, extractor in ipairs(extractors) do
+		pool = pool + extractor.rate
+	end
+	return pool, false
+end
+
+-- Each Extracting Hit removes the strongest Impale on the target, so the strongest Impales are Extracted first
+function calcs.allocateImpaleExtraction(pool, generators)
+	table.sort(generators, function(a, b) return a.dps / a.rate > b.dps / b.rate end)
+	local remaining = pool
+	local total = 0
+	for _, gen in ipairs(generators) do
+		local extracted = m_min(gen.rate, m_max(remaining, 0))
+		gen.extracted = extracted
+		gen.allocatedDPS = gen.rate > 0 and gen.dps * extracted / gen.rate or 0
+		remaining = remaining - extracted
+		total = total + gen.allocatedDPS
+	end
+	return total
+end
+
+-- Cap the main skill's Impale DPS by the Extraction available from itself and the Full DPS skills
+function calcs.applyImpaleExtraction(env, fullDPS)
+	local output = env.player.output
+	local mainSkill = env.player.mainSkill
+	if not mainSkill or not output.ImpaleDPSUncapped then
+		return
+	end
+	local mainKey = calcs.impaleSkillKey(mainSkill)
+	local extractors = { }
+	if (output.ImpaleExtractionsPerSecond or 0) > 0 then
+		t_insert(extractors, { name = mainSkill.activeEffect.grantedEffect.name .. " (main skill)", rate = output.ImpaleExtractionsPerSecond })
+	end
+	local generators = { { name = mainSkill.activeEffect.grantedEffect.name, rate = output.ImpalesPerSecond or 0, dps = output.ImpaleDPSUncapped, main = true } }
+	if fullDPS then
+		for _, extractor in ipairs(fullDPS.impaleExtractors or { }) do
+			if extractor.key ~= mainKey then
+				t_insert(extractors, extractor)
+			end
+		end
+		for _, gen in ipairs(fullDPS.impaleGenerators or { }) do
+			if gen.key ~= mainKey then
+				t_insert(generators, { name = gen.name, rate = gen.rate, dps = gen.dps })
+			end
+		end
+	end
+	local pool, isOverride = calcs.impaleExtractionPool(env, extractors)
+	if generators[1].rate <= 0 then
+		return
+	end
+	calcs.allocateImpaleExtraction(pool, generators)
+	local mainGen
+	for _, gen in ipairs(generators) do
+		if gen.main then mainGen = gen end
+	end
+	local newDPS = mainGen.allocatedDPS
+	local diff = newDPS - output.ImpaleDPS
+	output.ImpaleDPS = newDPS
+	output.ImpaleExtractionPool = pool
+	output.ImpalesExtractedPerSecond = mainGen.extracted
+	output.CombinedDPS = output.CombinedDPS + diff
+	if output.WithImpaleDPS then
+		output.WithImpaleDPS = output.WithImpaleDPS + diff
+	end
+	local breakdown = env.player.breakdown
+	if breakdown and breakdown.ImpaleDPS then
+		t_insert(breakdown.ImpaleDPS, "")
+		if isOverride then
+			t_insert(breakdown.ImpaleDPS, s_format("%.2f ^8Impales Extracted per second (set in Configuration)", pool))
+		else
+			t_insert(breakdown.ImpaleDPS, "Extraction (Attack Hits that cannot Impale; tick \"Include in Full DPS\" on skills used alongside):")
+			for _, extractor in ipairs(extractors) do
+				t_insert(breakdown.ImpaleDPS, s_format("  %.2f/s ^8%s", extractor.rate, extractor.name .. (extractor.fromCooldown and " (every cooldown)" or "")))
+			end
+			t_insert(breakdown.ImpaleDPS, s_format("= %.2f ^8Impales Extracted per second", pool))
+		end
+		if #generators > 1 then
+			t_insert(breakdown.ImpaleDPS, "Impales competing for Extraction (strongest first):")
+			for _, gen in ipairs(generators) do
+				t_insert(breakdown.ImpaleDPS, s_format("  %.2f/s of %.2f/s ^8%s (%.0f per Impale)", gen.extracted, gen.rate, gen.name, gen.dps / gen.rate))
+			end
+		end
+		t_insert(breakdown.ImpaleDPS, s_format("%.2f of %.2f ^8Impales per second from this skill are Extracted", mainGen.extracted, mainGen.rate))
+		t_insert(breakdown.ImpaleDPS, s_format("= %.1f ^8Impale DPS", newDPS))
+	end
+end
+
 function calcs.calcFullDPS(build, mode, override, specEnv)
 	local fullEnv, cachedPlayerDB, cachedEnemyDB, cachedMinionDB = calcs.initEnv(build, mode, override, specEnv)
 	fullEnv.triggerSourceCache = mode == "CALCULATOR" and (specEnv and specEnv.triggerSourceCache or {}) or nil
@@ -305,6 +418,8 @@ function calcs.calcFullDPS(build, mode, override, specEnv)
 		necroticPoisonDPS = 0,
 		causticGroundDPS = 0,
 		impaleDPS = 0,
+		impaleExtractors = { },
+		impaleGenerators = { },
 		igniteDPS = 0,
 		burningGroundDPS = 0,
 		bleedDPS = 0,
@@ -380,6 +495,7 @@ function calcs.calcFullDPS(build, mode, override, specEnv)
 						skillPart = minionNamePrefix .. activeSkill.skillPartName,
 						sourceName = skillName,
 						dotScale = 1,
+						key = calcs.impaleSkillKey(activeSkill),
 					})
 					-- This is a fix to prevent Absolution spell hit from being counted multiple times when increasing minions count
 					if activeSkill.activeEffect.grantedEffect.name == "Absolution" and skillEnv.modDB:Flag(false, "Condition:AbsolutionSkillDamageCountedOnce") then
@@ -398,6 +514,7 @@ function calcs.calcFullDPS(build, mode, override, specEnv)
 					skillPart = minionContributed and activeSkill.infoMessage2 or activeSkill.skillPartName,
 					sourceName = skillName,
 					dotScale = dotCanStack and activeSkillCount or 1,
+					key = calcs.impaleSkillKey(activeSkill),
 				})
 				mergeFullDPSPass(fullDPS, sources, pass)
 				if cacheStore and fullDPSCache.capture and ownRef then
@@ -463,6 +580,7 @@ function calcs.calcFullDPS(build, mode, override, specEnv)
 		t_insert(fullDPS.skills, { name = "Best Caustic Ground DPS", dps = fullDPS.causticGroundDPS, count = 1, source = sources.causticGroundDPS or "" })
 		fullDPS.TotalDotDPS = fullDPS.TotalDotDPS + fullDPS.causticGroundDPS
 	end
+	fullDPS.impaleDPS = calcs.allocateImpaleExtraction(calcs.impaleExtractionPool(fullEnv, fullDPS.impaleExtractors), fullDPS.impaleGenerators)
 	if fullDPS.impaleDPS > 0 then
 		t_insert(fullDPS.skills, { name = "Full Impale DPS", dps = fullDPS.impaleDPS, count = 1 })
 		fullDPS.combinedDPS = fullDPS.combinedDPS + fullDPS.impaleDPS
@@ -525,6 +643,8 @@ function calcs.buildOutput(build, mode)
 
 	-- Build output across all skills added to FullDPS skills
 	local fullDPS = calcs.calcFullDPS(build, "CALCULATOR", {}, { cachedPlayerDB = cachedPlayerDB, cachedEnemyDB = cachedEnemyDB, cachedMinionDB = cachedMinionDB, env = nil })
+
+	calcs.applyImpaleExtraction(env, fullDPS)
 
 	-- Add Full DPS data to main `env`
 	env.player.output.SkillDPS = fullDPS.skills

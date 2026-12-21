@@ -6409,7 +6409,14 @@ function calcs.offence(env, actor, activeSkill)
 			output.ImpaleChance = impaleCount > 0 and 100 or impaleChance
 			local impalesPerHit = impaleCount > 0 and impaleCount or impaleChance / 100
 			local physStored = output.PhysicalStoredCombinedAvg or 0
-			if impalesPerHit > 0 and physStored > 0 and not skillModList:Flag(cfg, "CannotImpale") then
+			local canImpale = impalesPerHit > 0 and not skillModList:Flag(cfg, "CannotImpale")
+			-- Attack Hits that cannot inflict Impale Extract one (plus additional/Surpassing chance)
+			if (skillFlags.attack or activeSkill.skillTypes[SkillType.Attack]) and skillFlags.hit and not canImpale and not skillModList:Flag(cfg, "CannotExtractImpale") then
+				output.ImpaleExtractPerHit = 1 + skillModList:Sum("BASE", cfg, "ImpaleExtractAdditional") + skillModList:Sum("BASE", cfg, "ImpaleExtractChance") / 100
+			else
+				output.ImpaleExtractPerHit = 0
+			end
+			if canImpale and physStored > 0 then
 				skillFlags.impale = true
 				local magnitudeInc = skillModList:Sum("INC", cfg, "ImpaleEffect")
 				local magnitudeMore = skillModList:More(cfg, "ImpaleEffect")
@@ -6928,6 +6935,33 @@ function calcs.offence(env, actor, activeSkill)
 			end
 		end
 	end
+	do
+		-- Impales this skill can Extract per second (used to cap Impale DPS in calcs.applyImpaleExtraction)
+		local rate = (output.HitSpeed or output.Speed or 0) * (output.DpsMultiplier or 1) * quantityMultiplier
+		local isTriggered = skillData.triggered or activeSkill.skillTypes[SkillType.Triggered] or activeSkill.skillTypes[SkillType.InbuiltTrigger]
+		if skillData.showAverage then
+			rate = 0
+		end
+		if rate == 0 and isTriggered and output.Cooldown and output.Cooldown > 0 then
+			-- Triggered skills with no trigger rate in PoB (e.g. Repulsion Wave): assume they trigger whenever off cooldown
+			rate = 1 / output.Cooldown * quantityMultiplier
+			output.ImpaleExtractionRateFromCooldown = true
+		end
+		if rate ~= rate or rate == m_huge then
+			rate = 0
+		end
+		local function handExtract(handOutput)
+			return (handOutput.ImpaleExtractPerHit or 0) * (handOutput.HitChance or 100) / 100
+		end
+		local extractPerHit
+		if skillFlags.bothWeaponAttack then
+			local mh, oh = handExtract(output.MainHand), handExtract(output.OffHand)
+			extractPerHit = skillData.combinesHitsWhenDualWielding and (mh + oh) or (mh + oh) / 2
+		else
+			extractPerHit = handExtract(output.MainHand and output.MainHand.ImpaleExtractPerHit and output.MainHand or output)
+		end
+		output.ImpaleExtractionsPerSecond = extractPerHit * rate
+	end
 	if skillFlags.impale then
 		-- Impales generated per second by this skill, each Extracted by another Hit
 		local rate = (output.HitSpeed or output.Speed) * output.DpsMultiplier * quantityMultiplier
@@ -6945,17 +6979,23 @@ function calcs.offence(env, actor, activeSkill)
 				damagePerHit, impalesPerHit = (mhDamage + ohDamage) / 2, (mhCount + ohCount) / 2
 			end
 		else
-			damagePerHit, impalesPerHit = handValues(output)
+			damagePerHit, impalesPerHit = handValues(output.MainHand and output.MainHand.ImpalesPerHit and output.MainHand or output)
 		end
 		if skillData.showAverage then
 			rate = 1
 		end
+		if rate ~= rate or rate == m_huge then
+			rate = 0
+		end
 		output.ImpalesPerSecond = impalesPerHit * rate
 		output.ImpaleDPS = damagePerHit * rate
-		-- Optional cap: Impales can only deal damage when something Extracts them
-		local extractRate = env.configInput.impaleExtractionRate
-		if extractRate and extractRate > 0 and output.ImpalesPerSecond > extractRate and not skillData.showAverage then
-			output.ImpaleDPS = output.ImpaleDPS * extractRate / output.ImpalesPerSecond
+		output.ImpaleDPSUncapped = output.ImpaleDPS
+		if breakdown then
+			breakdown.ImpaleDPS = {
+				s_format("%.1f ^8(Impale damage per Hit, both hands combined)", damagePerHit),
+				s_format("x %.2f ^8(hit rate)", rate),
+				s_format("= %.1f ^8(%.2f Impales per second, if all are Extracted)", damagePerHit * rate, output.ImpalesPerSecond),
+			}
 		end
 		if skillData.showAverage then
 			output.WithImpaleDPS = output.AverageDamage + output.ImpaleDPS
@@ -6965,17 +7005,6 @@ function calcs.offence(env, actor, activeSkill)
 			output.WithImpaleDPS = output.TotalDPS + output.ImpaleDPS
 		end
 		output.CombinedDPS = output.CombinedDPS + output.ImpaleDPS
-		if breakdown then
-			breakdown.ImpaleDPS = {
-				s_format("%.1f ^8(Impale damage per Hit, both hands combined)", damagePerHit),
-				s_format("x %.2f ^8(hit rate)", rate),
-				s_format("= %.1f ^8(%.1f Impales per second)", damagePerHit * rate, output.ImpalesPerSecond),
-			}
-			if extractRate and extractRate > 0 and output.ImpalesPerSecond > extractRate then
-				t_insert(breakdown.ImpaleDPS, s_format("x %.3f ^8(only %g Impales per second are Extracted)", extractRate / output.ImpalesPerSecond, extractRate))
-				t_insert(breakdown.ImpaleDPS, s_format("= %.1f", output.ImpaleDPS))
-			end
-		end
 	end
 
 	local bestCull = 1

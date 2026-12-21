@@ -2516,6 +2516,12 @@ return function(mod, flag, skill)
 ["cannot_extract_impale"] = {
 	flag("CannotExtractImpale"),
 },
+["extract_up_to_X_additional_impale_stacks_on_hit"] = {
+	mod("ImpaleExtractAdditional", "BASE", nil),
+},
+["ravenous_swarm_maximum_swarm_count"] = {
+	mod("MinionModifier", "LIST", { mod = mod("QuantityMultiplier", "BASE", nil) }),
+},
 ["impale_debuff_effect_+%"] = {
 	mod("ImpaleEffect", "INC", nil)
 },

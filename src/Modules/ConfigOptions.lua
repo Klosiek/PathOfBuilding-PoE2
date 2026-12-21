@@ -1572,7 +1572,7 @@ Huge sets the radius to 11.
 	{ var = "conditionImpaledRecently", type = "check", ifCond = "ImpaledRecently", label = "Impaled an enemy recently?", apply = function(val, modList, enemyModLIst)
 		modList:NewMod("Condition:ImpaledRecently", "FLAG", true, "Config", { type = "Condition", var = "Combat" })
 	end },
-	{ var = "impaleExtractionRate", type = "count", label = "Impales Extracted per second (cap):", ifFlag = "impale", tooltip = "Impale damage is credited to the skill that inflicts the Impale, assuming your other Hits Extract it.\nSet how many Impales per second your other Attack Hits can Extract to cap the Impale DPS.\nLeave empty to assume every Impale is Extracted.", apply = function(val, modList, enemyModList)
+	{ var = "impaleExtractionRate", type = "count", label = "Impales Extracted per second (override):", ifFlag = "impale", tooltip = "By default this is calculated from Attack Hits that cannot inflict Impale:\nthe main skill (e.g. its non-impaling weapon) and every skill with \"Include in Full DPS\" ticked\n(minions such as Ravenous Swarm, triggered skills such as Repulsion or Rain of Blades).\nThe strongest Impales are Extracted first. Enter a value to override the calculation.", apply = function(val, modList, enemyModList)
 	end },
 	{ var = "impaleSpectralElectrifiedPriority", type = "list", label = "Spectral + Electrified Impale adds:", ifFlag = "impale", tooltip = "An Impale that is both Spectral and Electrified causes both explosions.\nThis sets which damage type the extracted damage is added as (not confirmed in game).", list = {{val="SPECTRAL",label="Chaos"},{val="ELECTRIFIED",label="Lightning"}}, apply = function(val, modList, enemyModList)
 	end },

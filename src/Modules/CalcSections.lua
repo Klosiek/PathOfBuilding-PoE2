@@ -689,7 +689,9 @@ return {
 	{ label = "OH Stored per Impale", bgCol = colorCodes.OFFHANDBG, flag = "weapon2Attack", haveOutput = "OffHand.ImpaleStoredDamage", { format = "{1:output:OffHand.ImpaleStoredDamage}", { breakdown = "OffHand.ImpaleStoredDamage" }, { modName = "ImpaleEffect", cfg = "weapon2" }, }, },
 	{ label = "OH Type", bgCol = colorCodes.OFFHANDBG, flag = "weapon2Attack", haveOutput = "OffHand.ImpaleType", { format = "{output:OffHand.ImpaleType}" }, },
 	{ label = "OH Damage per Hit", bgCol = colorCodes.OFFHANDBG, flag = "weapon2Attack", haveOutput = "OffHand.ImpaleDamagePerHit", { format = "{1:output:OffHand.ImpaleDamagePerHit}", { breakdown = "OffHand.ImpaleDamagePerHit" }, }, },
-	{ label = "Impales per second", flag = "notAverage", { format = "{1:output:ImpalesPerSecond}" }, },
+	{ label = "Impales per second", flag = "notAverage", { format = "{2:output:ImpalesPerSecond}" }, },
+	{ label = "Extraction per second", flag = "notAverage", haveOutput = "ImpaleExtractionPool", { format = "{2:output:ImpaleExtractionPool}", { breakdown = "ImpaleDPS" }, { modName = { "ImpaleExtractChance", "ImpaleExtractAdditional" }, cfg = "skill" }, }, },
+	{ label = "Impales Extracted /s", flag = "notAverage", haveOutput = "ImpalesExtractedPerSecond", { format = "{2:output:ImpalesExtractedPerSecond}", { breakdown = "ImpaleDPS" }, }, },
 	{ label = "Impale DPS", flag = "notAverage", { format = "{1:output:ImpaleDPS}", { breakdown = "ImpaleDPS" }, }, },
 	{ label = "Impale Damage", flag = "showAverage", { format = "{1:output:ImpaleDPS}", { breakdown = "ImpaleDPS" }, }, },
 } }
