@@ -1,5 +1,12 @@
 # Changelog (Klosiek fork of Path of Building for PoE2)
 
+## Unreleased
+- AI CLI: `audit` lists every mod line PoB leaves out of its numbers, next to the stats, skills and PoB warnings.
+- AI CLI: rankings with one command: `supports`, `anoints`, `runes`, and `worth` (what each item, passive or gem adds).
+- AI CLI: `trade` makes a trade search link weighted for the build (Instant Buyout only).
+- AI CLI: a background server keeps PoB loaded; repeated commands take under a second instead of about 5.
+- AI CLI: `install-skill` installs an agent skill; `bridge` lets pob4agents (`pob2`) calculate with this fork's engine.
+
 ## v0.27.3
 - Knight / Squire (from upstream PR #3009, by vaisest): the Squire is calculated as a minion with its own gear (item set "Squire", chosen in the Summon Squire gem) and uses the Skill gems socketed in Summon Squire, including "more Damage per different Skill used". Also Keeper of the Flame, Demon Magus and Spirit Vessel. Character import adds the Squire's gear.
 - Holyflame Link (upstream PR #3009): Linked minions gain Fire damage from your maximum Life and take less damage (config "Linked to Minion?").

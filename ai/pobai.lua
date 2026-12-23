@@ -2,9 +2,13 @@
 -- Run from the (transpiled) src directory:  luajit /path/to/ai/pobai.lua request.json
 -- Normally started by ai/pobai.py, which prepares the runtime and the request.
 -- Prints one JSON object after the line "@@POBAI_JSON@@".
+-- With --server it reads one request file path per line on stdin and prints the marker line, one line of JSON
+-- and "@@POBAI_END@@" for each, so PoB's data is loaded only once.
 
 __EMPTY = __EMPTY or {}
-local reqPath = arg and arg[1] or os.getenv("POBAI_REQ")
+local serverMode = arg and arg[1] == "--server"
+local reqPath = not serverMode and (arg and arg[1] or os.getenv("POBAI_REQ"))
+local aiDir = arg and arg[0] and arg[0]:match("^(.*[/\\])") or ""
 local dkjson = require("dkjson")
 
 local function readFile(path)
@@ -14,8 +18,11 @@ local function readFile(path)
 	return s
 end
 
-local req = dkjson.decode(readFile(reqPath))
-if type(req) ~= "table" then error("request is not a JSON object") end
+local req = { }
+if reqPath then
+	req = dkjson.decode(readFile(reqPath))
+	if type(req) ~= "table" then error("request is not a JSON object") end
+end
 
 -- Silence PoB console noise unless asked for
 local realPrint = print
@@ -41,13 +48,11 @@ local function lower(s) return tostring(s or ""):lower() end
 -- Build loading
 ------------------------------------------------------------------------------
 local baseXML
-if req.buildXml then
-	baseXML = req.buildXml
-elseif req.build then
-	baseXML = readFile(req.build)
-end
+
+local loadedKey, loadedWarnings -- see runScenario
 
 local function loadBase()
+	loadedKey = nil
 	if req.characterJson then
 		-- Official PoE API character JSON (items + passives); no config or main skill
 		loadBuildFromJSON(readFile(req.characterJson))
@@ -423,7 +428,7 @@ end
 -- Scenario application
 ------------------------------------------------------------------------------
 local function applyScenario(sc)
-	if not sc then return end
+	if not sc or next(sc) == nil then return end
 	applyBoss(sc.boss)
 	applyConfig(sc.config)
 	if sc.items then for _, e in ipairs(sc.items) do applyItem(e) end end
@@ -436,23 +441,32 @@ local function applyScenario(sc)
 	recalc()
 end
 
+-- The server keeps the last build with its base scenario loaded, so repeated questions about it need no reload
 local function runScenario(variant)
+	local key = not variant and serverMode and not req.characterJson and dkjson.encode({ baseXML, req.base or false, req.squireItems or false })
+	if key and key == loadedKey then
+		for _, w in ipairs(loadedWarnings) do warn(w) end
+		return collect(req.metrics)
+	end
 	loadBase()
 	applyScenario(req.base)
 	if variant then applyScenario(variant) end
 	-- re-select the main skill last: item/gem changes rebuild the skill list
 	local skill = (variant and variant.skill) or (req.base and req.base.skill)
 	if skill then selectMainSkill(skill) recalc() end
+	if key then loadedKey, loadedWarnings = key, { unpack(warnings) } end
 	return collect(req.metrics)
 end
 
 ------------------------------------------------------------------------------
 -- Commands
 ------------------------------------------------------------------------------
-local result = { command = req.command or "stats" }
-local cmd = result.command
+local advisor = dofile(aiDir .. "pobai_advisor.lua")({
+	lower = lower, warn = warn, skillName = skillName, runScenario = runScenario,
+	findGroup = findGroup, findSlot = findSlot, setGem = setGem,
+})
 
-local ok, err = pcall(function()
+local function execute(cmd, result)
 	if cmd == "stats" then
 		result.stats = runScenario(nil)
 
@@ -566,13 +580,44 @@ local ok, err = pcall(function()
 		while #cands > (req.limit or 25) do table.remove(cands) end
 		result.candidates = cands
 
+	elseif advisor[cmd] then
+		advisor[cmd](req, result)
+
 	else
 		error("unknown command " .. tostring(cmd))
 	end
-end)
+end
 
-if not ok then result.error = tostring(err) end
-result.warnings = warnings
+local function handle(request)
+	req = request
+	for i = #warnings, 1, -1 do warnings[i] = nil end
+	local result = { command = req.command or "stats" }
+	local ok, err = pcall(function()
+		baseXML = req.buildXml or (req.build and readFile(req.build)) or nil
+		execute(result.command, result)
+	end)
+	if not ok then
+		result.error = tostring(err)
+		loadedKey = nil
+	end
+	result.warnings = warnings
+	return result
+end
+
+if serverMode then
+	io.stdout:write("@@POBAI_READY@@\n")
+	io.stdout:flush()
+	for path in io.stdin:lines() do
+		local ok, request = pcall(function() return dkjson.decode(readFile(path)) end)
+		local result = ok and type(request) == "table" and handle(request) or { error = "request is not a JSON object", warnings = { } }
+		io.stdout:write("@@POBAI_JSON@@\n", dkjson.encode(result), "\n@@POBAI_END@@\n")
+		io.stdout:flush()
+		collectgarbage() -- after the answer, so it costs the caller nothing
+	end
+	return
+end
+
+local result = handle(req)
 print = realPrint
 io.stdout:write("@@POBAI_JSON@@\n")
 io.stdout:write(dkjson.encode(result, { indent = req.pretty ~= false }))

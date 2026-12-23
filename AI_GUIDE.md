@@ -25,7 +25,14 @@ python ai/pobai.py setup
 This copies `src/` to `ai/.cache/src`, rewrites PoB's extended Lua syntax (`+=`, `continue`, `?.`, `const`, `|a| ->`)
 to plain Lua so stock LuaJIT can run it, and prepares the `lua-utf8` module (Windows: copied from `runtime/`,
 Linux/macOS: compiled once). Later commands re-run this step automatically and only for changed files.
-Startup costs about 4 to 7 seconds for each build load, so batch variants in one `compare` call.
+
+The first command starts a background server that keeps PoB loaded, so later commands skip the 5 second start:
+a repeated question about the same build takes under a second, a new build about two.
+The server listens on 127.0.0.1 only, restarts itself after a code change and exits after 15 idle minutes.
+Rankings use up to 4 processes of 0.5 to 1 GB each; the extra ones exit after a minute.
+
+- `pobai.py stop` ends it now. `POBAI_NO_SERVER=1` runs every command on its own. `POBAI_WORKERS=1` limits memory use.
+- `pobai.py install-skill` installs a skill for Claude Code that explains this workflow (`--dir ~/.agents/skills` for other agents).
 
 ## 2. Getting a build in
 
@@ -63,6 +70,12 @@ Life, Armour, ...). Useful config: `linkedToMinion=true` (Holyflame Link on the 
 
 | Goal | Command |
 |---|---|
+| **Start here**: numbers, skills, PoB warnings, mod lines PoB ignores | `pobai.py audit BUILD` |
+| Best support gem | `pobai.py supports BUILD [--group NAME] [--replace GEM]` |
+| Best amulet anoint | `pobai.py anoints BUILD` |
+| Best rune for a socket | `pobai.py runes BUILD --slot "Body Armour" [--socket N]` |
+| What each item, passive or gem is worth | `pobai.py worth BUILD --kind items\|passives\|gems [--least]` |
+| Trade search link weighted for the build | `pobai.py trade BUILD --slot "Ring 2" [--max-price 5 --currency divine]` |
 | All main numbers | `pobai.py stats BUILD --skill "Blade of Night" --boss pinnacle` |
 | What is in the build | `pobai.py list skills BUILD`, `list items BUILD [--raw]` |
 | Config option names | `pobai.py list config BUILD [filter]` |
@@ -73,7 +86,17 @@ Life, Armour, ...). Useful config: `linkedToMinion=true` (Holyflame Link on the 
 | Quick what-ifs | `compare BUILD --mod-each "..." --tree-each NODE --item "SLOT=FILE" --gem-swap "GROUP:OLD=NEW" --boss-each uber` |
 | Full control | `pobai.py run request.json` |
 
-Options shared by `stats`, `compare`, `weights`, `tree` and `list`:
+`supports`, `anoints`, `runes` and `worth` take `--by dps|fulldps|ehp` (default `dps`, which is CombinedDPS) and `--limit N`.
+
+- `supports` fills a free socket, or swaps out the support that adds the least once the skill has 5. It leaves out gems of a
+  family already in the group and Lineage supports already used in the build.
+- `anoints` compares with the anoint the amulet has now, so a negative EHP can be the loss of that anoint.
+- `verified: true` marks entries that were calculated again with the full, slower calculation.
+- `noChange` counts candidates that change nothing in the numbers. PoB may simply not model them.
+- `worth --kind passives` lists notables, keystones, sockets and end points, with everything that depends on them (`points`).
+- `trade` uses PoB's own weighted search and Instant Buyout (`securable`) only. `--dps-weight` and `--ehp-weight` set the balance.
+
+Options shared by all commands that take a build:
 
 - `--skill NAME` / `--part N`: main skill (exact name from `list skills`).
 - `--boss none|boss|pinnacle|uber`: PoB's boss presets (enemy level, resistances, damage).
@@ -125,7 +148,7 @@ Raw request for `run` (all fields optional except `command` and `build`):
  "summaryKeys": ["CombinedDPS", "TotalEHP"], "metrics": ["ImpalesPerSecond"], "full": false}
 ```
 
-Commands for `run`: `stats`, `compare`, `list-skills`, `list-items`, `list-config`, `find-node`, `tree-candidates`.
+Commands for `run`: `stats`, `audit`, `supports`, `anoints`, `runes`, `worth`, `trade`, `compare`, `list-skills`, `list-items`, `list-config`, `find-node`, `tree-candidates`.
 
 ## 5. Reading the output
 
@@ -158,10 +181,11 @@ Commands for `run`: `stats`, `compare`, `list-skills`, `list-items`, `list-confi
 
 ## 7. Recommended workflow for an upgrade question
 
-1. `list skills BUILD --table` to get exact skill names, then decide main skill and Full DPS skills.
+1. `audit BUILD --table` for the skills and for what the numbers leave out, then decide main skill and Full DPS skills.
 2. `stats BUILD --skill ... --boss pinnacle` and sanity-check against the in-game character sheet.
    Imported builds often miss config (charges, low life, quest resistances): set them with `-c`.
-3. `weights` for which stats matter, `tree` for passives, `compare` for concrete items, gems and swaps.
+3. `supports`, `anoints`, `runes`, `worth`, `tree` and `weights` to find candidates, `trade` for a search link.
+   Then `compare` with all chosen changes in one variant, because single gains do not add up.
 4. Report numbers with the scenario used (skill, boss, Full DPS set, config). Say which mods appeared in `warnings`.
 5. Never present a change as an upgrade without a `compare` result for it.
 
@@ -169,4 +193,17 @@ Commands for `run`: `stats`, `compare`, `list-skills`, `list-items`, `list-confi
 
 - PoB's own limits apply: anything PoB does not model is not in the numbers. Check `warnings` for ignored mod lines.
 - Defences from imported builds can be undercounted (quest rewards, conditions). Prefer the in-game sheet for absolute values; use PoB for deltas.
-- Each build load takes a few seconds; `compare` with 30 variants takes 2 to 3 minutes.
+- `compare` loads the build again for every variant (1 to 2 seconds each).
+
+## 9. Using pob4agents with this engine
+
+[pob4agents](https://github.com/Path-of-Agents/pob4agents) (`pob2`) is a separate tool with crafting costs, waystone and tablet
+regexes and a mechanics database. On its own engine it has no Impale damage. To run it on this fork's engine:
+
+```
+pob2 status                                              # shows engineDir
+python ai/pobai.py bridge <engineDir> -o <new folder>    # prints the environment variables to set
+```
+
+Set those variables and run `pob2` as usual. Run `bridge` again after an update of this fork. `POB2_OFFLINE=1` keeps `pob2` from
+replacing the engine, and also turns off its live prices. Tested with pob2 0.2.23.

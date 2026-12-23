@@ -39,8 +39,7 @@ jobs:
           open(os.path.join(dst, 'manifest.xml'), 'w').write(m)
           # AI command line tools
           os.makedirs(os.path.join(dst, 'ai'), exist_ok=True)
-          for f in ('pobai.py', 'pobai.lua', 'transpile.py', 'README.md'):
-              shutil.copy2(os.path.join('ai', f), os.path.join(dst, 'ai', f))
+          shutil.copytree('ai', os.path.join(dst, 'ai'), dirs_exist_ok=True)
           shutil.copy2('AI_GUIDE.md', dst)
           for f in ('HeadlessWrapper.lua', '_SimpleGraphic.def.lua'):
               shutil.copy2(os.path.join('src', f), dst)

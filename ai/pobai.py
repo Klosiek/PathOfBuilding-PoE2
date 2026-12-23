@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pobai - command line access to Path of Building (PoE2) for AI agents and scripts.
+"""pobai - command line access to Path of Building (PoE2) for AI agents and scripts. Start with `audit BUILD`.
 
 Every command prints JSON on stdout (use --table for a short human summary).
 Run `python ai/pobai.py --help` or read ai/AI_GUIDE.md.
@@ -10,10 +10,16 @@ import json
 import os
 import platform
 import re
+import secrets
 import shutil
+import signal
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+import urllib.parse
 import urllib.request
 import zlib
 
@@ -29,6 +35,13 @@ CACHE = os.environ.get("POBAI_CACHE", os.path.join(AI_DIR, ".cache"))
 RUN_DIR = os.path.join(CACHE, "src")
 IS_WIN = platform.system() == "Windows"
 MARKER = "@@POBAI_JSON@@"
+END_MARKER = "@@POBAI_END@@"
+READY_MARKER = "@@POBAI_READY@@"
+SERVER_FILE = os.path.join(CACHE, "server.json")
+SERVER_IDLE_SECONDS = 15 * 60
+EXTRA_WORKER_IDLE_SECONDS = 60  # each process takes 0.5 to 1 GB of memory, so only the first one is kept
+SHARDED_COMMANDS = {"supports", "anoints", "runes"}  # split over several LuaJIT processes, see Pool.run_split()
+DEFAULT_LEAGUE = "Conquerors of Wraeclast"
 
 # Stat lines used by `weights` when no --mod is given. Each is tried alone on top of the build.
 WEIGHT_PRESETS = {
@@ -104,6 +117,10 @@ def transpile_tree(force=False):
             else:
                 shutil.copy2(sp, dp)
             changed += 1
+    stamp = os.path.join(CACHE, "stamp")
+    if changed or not os.path.exists(stamp):
+        with open(stamp, "w", encoding="utf-8") as fh:
+            fh.write(str(changed))
     return changed
 
 
@@ -150,17 +167,31 @@ def setup(force=False, quiet=False):
 # ----------------------------------------------------------------------------
 # Running the Lua core
 # ----------------------------------------------------------------------------
-def run_request(req, verbose=False):
-    luajit = setup(quiet=True)
-    fd, path = tempfile.mkstemp(suffix=".json", prefix="pobai-req-")
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(req, fh)
+def lua_env():
     env = dict(os.environ)
     lua_dir = os.path.join(RUNTIME, "lua")
     env["LUA_PATH"] = ";".join([os.path.join(lua_dir, "?.lua"), os.path.join(lua_dir, "?", "init.lua"), "./?.lua", ";"])
     env["LUA_CPATH"] = ";".join(["./?.dll" if IS_WIN else "./?.so", ";"])
+    return env
+
+
+def write_request(req):
+    fd, path = tempfile.mkstemp(suffix=".json", prefix="pobai-req-")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(req, fh)
+    return path
+
+
+def run_request(req, verbose=False):
+    """Run one request in the background server (starts it when needed), or in a one-off process without it."""
+    luajit = setup(quiet=True)
+    if not verbose and not os.environ.get("POBAI_NO_SERVER"):
+        res = server_request(req)
+        if res is not None:
+            return res
+    path = write_request(req)
     try:
-        p = subprocess.run([luajit, os.path.join(AI_DIR, "pobai.lua"), path], cwd=RUN_DIR, env=env,
+        p = subprocess.run([luajit, os.path.join(AI_DIR, "pobai.lua"), path], cwd=RUN_DIR, env=lua_env(),
                            stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
     finally:
         os.unlink(path)
@@ -171,6 +202,244 @@ def run_request(req, verbose=False):
     if verbose:
         sys.stderr.write(out.split(MARKER)[0])
     return json.loads(out.split(MARKER, 1)[1])
+
+
+# ----------------------------------------------------------------------------
+# Background server: keeps PoB loaded in a few LuaJIT processes, so a command skips the start-up time.
+# Listens on 127.0.0.1 only, asks for the token in .cache/server.json, and exits after 15 idle minutes.
+# ----------------------------------------------------------------------------
+def fingerprint():
+    """Changes when the prepared runtime or the pobai scripts change; an older server is then replaced."""
+    parts = []
+    for path in (os.path.join(CACHE, "stamp"), os.path.join(AI_DIR, "pobai.lua"), os.path.join(AI_DIR, "pobai_advisor.lua"), os.path.join(AI_DIR, "pobai.py")):
+        parts.append(str(os.stat(path).st_mtime_ns) if os.path.exists(path) else "-")
+    return ":".join(parts)
+
+
+class Worker:
+    """One LuaJIT process with PoB loaded. Used by one request at a time."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.proc = None
+        self.last = 0
+
+    def stop_if_idle(self, seconds):
+        if self.proc is not None and time.time() - self.last > seconds and self.lock.acquire(blocking=False):
+            try:
+                self.proc.stdin.close()  # end of input: the process exits
+                self.proc.wait(timeout=10)
+                self.proc.stdout.close()
+                self.proc = None
+            finally:
+                self.lock.release()
+
+    def start(self):
+        flags = subprocess.CREATE_NO_WINDOW if IS_WIN else 0
+        self.proc = subprocess.Popen([find_luajit(), os.path.join(AI_DIR, "pobai.lua"), "--server"], cwd=RUN_DIR, env=lua_env(),
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                     text=True, encoding="utf-8", errors="replace", creationflags=flags)
+        self.read_until(READY_MARKER)
+
+    def read_until(self, marker):
+        lines = []
+        for line in self.proc.stdout:
+            if line.strip() == marker:
+                return lines
+            lines.append(line)
+        self.proc = None
+        raise RuntimeError("Lua core stopped: " + "".join(lines)[-2000:])
+
+    def run(self, req):
+        """Call with the lock held."""
+        if self.proc is None or self.proc.poll() is not None:
+            self.start()
+        path = write_request(req)
+        try:
+            self.proc.stdin.write(path + "\n")
+            self.proc.stdin.flush()
+            text = "".join(self.read_until(END_MARKER))
+        finally:
+            os.unlink(path)
+            self.last = time.time()
+        return json.loads(text.split(MARKER, 1)[1])
+
+
+class Pool:
+    def __init__(self, size):
+        self.workers = [Worker() for _ in range(size)]
+
+    def run(self, req):
+        if req.get("command") in SHARDED_COMMANDS and len(self.workers) > 1:
+            return self.run_split(req)
+        for w in self.workers:
+            if w.lock.acquire(blocking=False):
+                try:
+                    return w.run(req)
+                finally:
+                    w.lock.release()
+        with self.workers[0].lock:
+            return self.workers[0].run(req)
+
+    def run_split(self, req):
+        n = len(self.workers)
+        results = [None] * n
+
+        def one(i):
+            try:
+                with self.workers[i].lock:
+                    results[i] = self.workers[i].run(dict(req, shard={"index": i, "count": n}))
+            except Exception as e:  # noqa: BLE001
+                results[i] = {"error": str(e), "warnings": []}
+        threads = [threading.Thread(target=one, args=(i,)) for i in range(n)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        return merge_shards(results, req)
+
+
+def merge_shards(results, req):
+    for r in results:
+        if r.get("error"):
+            return r
+    merged = results[0]
+    key = "ehpPct" if req.get("sortBy") == "TotalEHP" else "dpsPct"
+    ranking = [e for r in results for e in r.get("ranking") or []]
+    ranking.sort(key=lambda e: (-e[key], e["name"]))
+    merged["ranking"] = ranking[:req.get("limit") or 12]
+    for k in ("evaluated", "noChange"):
+        if k in merged:
+            merged[k] = sum(r[k] for r in results)
+    return merged
+
+
+def read_server_file():
+    try:
+        with open(SERVER_FILE, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def cmd_serve(a):
+    """Runs in the background, started by server_request()."""
+    size = int(os.environ.get("POBAI_WORKERS") or min(4, os.cpu_count() or 1))
+    pool = Pool(max(1, size))
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    sock.listen(16)
+    sock.settimeout(30)
+    me = {"port": sock.getsockname()[1], "pid": os.getpid(), "token": secrets.token_hex(16), "fingerprint": fingerprint(), "workers": size}
+    tmp = "%s.%d" % (SERVER_FILE, os.getpid())
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as fh:
+        json.dump(me, fh)
+    os.replace(tmp, SERVER_FILE)
+    state = {"busy": 0, "last": time.time()}
+    guard = threading.Lock()
+
+    def serve(conn):
+        with guard:
+            state["busy"] += 1
+        try:
+            conn.settimeout(30)
+            with conn, conn.makefile("rwb") as fh:
+                msg = json.loads(fh.readline())
+                if not secrets.compare_digest(str(msg.get("token")), me["token"]):
+                    return
+                conn.settimeout(None)
+                try:
+                    res = pool.run(msg["request"])
+                except Exception as e:  # noqa: BLE001
+                    res = {"error": str(e), "warnings": []}
+                fh.write(json.dumps(res).encode("utf-8") + b"\n")
+        except (OSError, ValueError):
+            pass
+        finally:
+            with guard:
+                state["busy"] -= 1
+                state["last"] = time.time()
+
+    while True:
+        try:
+            conn, _ = sock.accept()
+            threading.Thread(target=serve, args=(conn,), daemon=True).start()
+        except socket.timeout:
+            for w in pool.workers[1:]:
+                w.stop_if_idle(EXTRA_WORKER_IDLE_SECONDS)
+            current = read_server_file() or {}
+            replaced = current.get("token") != me["token"]
+            if not state["busy"] and (replaced or time.time() - state["last"] > SERVER_IDLE_SECONDS):
+                if not replaced:
+                    os.unlink(SERVER_FILE)
+                return  # the workers see the end of their stdin and exit
+
+
+def stop_server():
+    """Stop the server named in server.json. A closed port means that the file is stale and the pid may belong to something else."""
+    info = read_server_file()
+    if not info:
+        return False
+    try:
+        socket.create_connection(("127.0.0.1", info["port"]), timeout=2).close()
+        os.kill(info["pid"], signal.SIGTERM)
+        stopped = True
+    except OSError:
+        stopped = False
+    try:
+        os.unlink(SERVER_FILE)
+    except OSError:
+        pass
+    return stopped
+
+
+def server_request(req):
+    """Result from the background server, or None when it cannot be used."""
+    info = read_server_file()
+    if info and info.get("fingerprint") != fingerprint():
+        stop_server()
+        info = None
+    for attempt in range(2):
+        if not info:
+            info = start_server()
+            if not info:
+                return None
+        try:
+            sock = socket.create_connection(("127.0.0.1", info["port"]), timeout=5)
+        except OSError:
+            info = None  # stale file, for example after a reboot
+            try:
+                os.unlink(SERVER_FILE)
+            except OSError:
+                pass
+            continue
+        sock.settimeout(None)
+        try:
+            with sock, sock.makefile("rwb") as fh:
+                fh.write(json.dumps({"token": info["token"], "request": req}).encode("utf-8") + b"\n")
+                fh.flush()
+                line = fh.readline()
+        except OSError:
+            line = b""
+        return json.loads(line) if line else None
+    return None
+
+
+def start_server():
+    kwargs = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW} if IS_WIN else {"start_new_session": True}
+    try:
+        proc = subprocess.Popen([sys.executable, os.path.join(AI_DIR, "pobai.py"), "serve"], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kwargs)
+    except OSError:
+        return None
+    for _ in range(100):
+        info = read_server_file()
+        if info:
+            return info
+        if proc.poll() is not None:
+            return None
+        time.sleep(0.05)
+    return None
 
 
 # ----------------------------------------------------------------------------
@@ -379,6 +648,36 @@ def print_table(res):
     if "candidates" in res:
         for c in res["candidates"]:
             print("%-30s %2d pts  DPS %+6.2f%%  EHP %+6.2f%%  life %+5d  es %+5d" % (c["name"][:30], c["points"], c["dpsPct"], c["ehpPct"], c["lifeDiff"], c["esDiff"]))
+    if "ranking" in res:
+        base = res.get("baseline") or {}
+        print("baseline: " + "  ".join("%s %s" % (k, fmt(v)) for k, v in base.items()) + "  (tested %s)" % res.get("evaluated"))
+        if res.get("current"):
+            print("current: " + ", ".join(c if isinstance(c, str) else "%s (worth %.1f%%)" % (c["name"], c["lossPct"]) for c in res["current"]))
+        if res.get("sockets"):
+            print("sockets: " + ", ".join("%d %s (DPS %.1f%%, EHP %.1f%%)" % (s["index"], s["rune"], s["lossDpsPct"], s["lossEhpPct"]) for s in res["sockets"]))
+        if res.get("replaces"):
+            print("replaces: " + res["replaces"])
+        for e in res["ranking"]:
+            loss = "dpsLossPct" in e
+            nums = "DPS %+7.2f%%  EHP %+7.2f%%" % ((-e["dpsLossPct"], -e["ehpLossPct"]) if loss else (e["dpsPct"], e["ehpPct"]))
+            notes = [str(e[k]) for k in ("slot",) if e.get(k)]
+            notes += ["%s %s" % (k, e[k]) for k in ("group", "points", "weaponSet") if e.get(k)]
+            notes += ["+".join(e["emotions"])] if e.get("emotions") else []
+            notes += ["Lineage"] if e.get("lineage") else []
+            notes += ["NOT FULLY MODELLED"] if e.get("notModelled") else []
+            print("%-44s %s  %s" % (("without " if loss else "") + e["name"][:36], nums, ", ".join(notes)))
+    if "notModelled" in res:
+        c, st = res["character"], res["stats"]
+        print("%s / %s, level %s" % (c["class"], c["ascendancy"], c["level"]))
+        for line in res["pobWarnings"]:
+            print("PoB warning:", line)
+        print("not in the numbers (%d lines):" % len(res["notModelled"]))
+        for m in res["notModelled"]:
+            print("  [%s] %s: %s" % (m["kind"], m["source"], m["line"]))
+    if "url" in res:
+        for w in res["weights"]:
+            print("%8.3f  %s (%s)" % (w["weight"], w.get("stat") or w["id"], w["id"].split(".")[0]))
+        print("%s (%s)" % (res["url"], res["status"]))
     if "groups" in res:
         for g in res["groups"]:
             print("#%-2d %s%s%s  skills: %s  gems: %s" % (g["index"], "*" if g["isMain"] else " ", "F" if g["includeInFullDPS"] else " ",
@@ -478,6 +777,88 @@ def cmd_list(a):
     print_result(run_request(req, a.verbose), a)
 
 
+def cmd_audit(a):
+    print_result(run_request(common_req(a, "audit"), a.verbose), a)
+
+
+def cmd_rank(a):
+    """supports | anoints | runes | worth"""
+    req = common_req(a, a.command)
+    req.update({"sortBy": "TotalEHP" if a.by == "ehp" else None, "dpsKey": "FullDPS" if a.by == "fulldps" else "CombinedDPS", "limit": a.limit})
+    for key in ("group", "replace", "slot", "socket", "kind", "least"):
+        if getattr(a, key, None) is not None:
+            req[key] = getattr(a, key)
+    if isinstance(req.get("group"), str) and req["group"].isdigit():
+        req["group"] = int(req["group"])
+    print_result(run_request(req, a.verbose), a)
+
+
+def trade_url(query, league):
+    return "https://www.pathofexile.com/trade2/search/poe2/%s?q=%s" % (
+        urllib.parse.quote(league), urllib.parse.quote(json.dumps(query, separators=(",", ":"))))
+
+
+def cmd_trade(a):
+    req = common_req(a, "trade")
+    req.update({"slot": a.slot, "maxPrice": a.max_price, "currency": a.currency, "sockets": a.sockets, "includeCorrupted": a.corrupted,
+                "jewelType": a.jewel_type, "statWeights": {"CombinedDPS": a.dps_weight, "TotalEHP": a.ehp_weight}})
+    res = run_request(req, a.verbose)
+    query = res.pop("query", None)
+    if query:
+        # Guests and complex searches are limited, so keep the heaviest stats only
+        weighted = query["query"]["stats"][0]["filters"]
+        del weighted[a.max_stats:]
+        res["weights"] = res["weights"][:a.max_stats]
+        res["status"] = query["query"]["status"]["option"]
+        res["url"] = trade_url(query, a.league)
+        if a.raw_query:
+            res["query"] = query
+    print_result(res, a)
+
+
+def cmd_stop(a):
+    print(json.dumps({"stopped": stop_server()}))
+
+
+def cmd_install_skill(a):
+    """Copy ai/skill to the agent's skill folder, with the path of this copy of PoB filled in."""
+    with open(os.path.join(AI_DIR, "skill", "SKILL.md"), encoding="utf-8") as fh:
+        text = fh.read().replace("{{REPO}}", REPO)
+    target = os.path.join(os.path.expanduser(a.dir), "pob-fork")
+    os.makedirs(target, exist_ok=True)
+    path = os.path.join(target, "SKILL.md")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    print(json.dumps({"written": path}))
+
+
+def cmd_bridge(a):
+    """Engine folder for pob4agents (`pob2`): its own support files with this fork's calculation code on top."""
+    setup(quiet=True)
+    source = os.path.expanduser(a.pob2_engine)
+    if not os.path.isfile(os.path.join(source, "PoE2", "HeadlessWrapper.lua")):
+        raise SystemExit("bridge: %s is not a pob2 engine folder (it must contain PoE2/HeadlessWrapper.lua). "
+                         "`pob2 status` shows its engineDir." % source)
+    out = os.path.abspath(os.path.expanduser(a.output))
+    if os.path.exists(out) and os.listdir(out) and not os.path.exists(os.path.join(out, ".pobai-bridge")):
+        raise SystemExit("bridge: %s is not empty; choose a new folder" % out)
+    shutil.copytree(source, out, dirs_exist_ok=True)
+    engine = os.path.join(out, "PoE2")
+    shutil.copytree(RUN_DIR, engine, dirs_exist_ok=True)
+    for root, _, files in os.walk(engine):
+        for f in files:
+            if f.endswith(".lua"):
+                path = os.path.join(root, f)
+                with open(path, encoding="utf-8", errors="surrogateescape") as fh:
+                    text = fh.read()
+                if " or __EMPTY)" in text:  # pob2 does not define this global of ai/pobai.lua
+                    with open(path, "w", encoding="utf-8", errors="surrogateescape") as fh:
+                        fh.write(text.replace(" or __EMPTY)", " or {})"))
+    with open(os.path.join(out, ".pobai-bridge"), "w", encoding="utf-8") as fh:
+        fh.write("generated by pobai.py bridge\n")
+    print(json.dumps({"engineDir": out, "env": {"POB2_ENGINE_DIR": out, "POB2_RUNTIME_DIR": out + "-runtime", "POB2_OFFLINE": "1"}}, indent=2))
+
+
 def cmd_run(a):
     req = load_json_arg(a.request)
     if "build" in req:
@@ -547,6 +928,58 @@ def main():
     p.add_argument("--limit", type=int, default=25)
     p.add_argument("--dps-key", default="CombinedDPS")
     p.set_defaults(func=cmd_tree)
+
+    p = sub.add_parser("audit", help="start here: numbers, skills, PoB warnings and every mod line PoB does not calculate")
+    add_common(p)
+    p.set_defaults(func=cmd_audit)
+
+    def add_rank(name, text, limit=12):
+        q = sub.add_parser(name, help=text)
+        add_common(q)
+        q.add_argument("--by", choices=["dps", "fulldps", "ehp"], default="dps", help="sort by CombinedDPS (default), FullDPS or TotalEHP")
+        q.add_argument("--limit", type=int, default=limit)
+        q.set_defaults(func=cmd_rank)
+        return q
+
+    p = add_rank("supports", "rank every compatible support gem for a skill")
+    p.add_argument("--group", help="skill group (name or index); default: the main skill's group")
+    p.add_argument("--replace", metavar="GEM", help="support to swap out; default: a free socket, else the weakest support")
+    add_rank("anoints", "rank every amulet anoint against the current one", 10)
+    p = add_rank("runes", "rank every rune for one socket of an item")
+    p.add_argument("--slot", required=True)
+    p.add_argument("--socket", type=int, help="socket number; default: the one whose rune is worth the least")
+    p = add_rank("worth", "what the build loses without each item, passive or gem", 20)
+    p.add_argument("--kind", choices=["items", "passives", "gems"], default="items")
+    p.add_argument("--least", action="store_true", help="show the least valuable first (points and slots to free up)")
+
+    p = sub.add_parser("trade", help="weighted trade search link for a slot (Instant Buyout)")
+    add_common(p)
+    p.add_argument("--slot", required=True)
+    p.add_argument("--max-price", type=float)
+    p.add_argument("--currency", default="exalted", choices=["exalted", "divine", "chaos"])
+    p.add_argument("--league", default=DEFAULT_LEAGUE)
+    p.add_argument("--dps-weight", type=float, default=1.0)
+    p.add_argument("--ehp-weight", type=float, default=0.5)
+    p.add_argument("--max-stats", type=int, default=20, help="keep only the heaviest N stats")
+    p.add_argument("--sockets", type=int, help="minimum rune sockets")
+    p.add_argument("--corrupted", action="store_true", help="also weigh corruption implicits")
+    p.add_argument("--jewel-type", choices=["Base", "Radius"], default="Base")
+    p.add_argument("--raw-query", action="store_true", help="also print the query JSON")
+    p.set_defaults(func=cmd_trade)
+
+    p = sub.add_parser("serve", help="background server (started automatically)")
+    p.set_defaults(func=cmd_serve)
+    p = sub.add_parser("stop", help="stop the background server")
+    p.set_defaults(func=cmd_stop)
+
+    p = sub.add_parser("install-skill", help="install the agent skill that explains this CLI")
+    p.add_argument("--dir", default="~/.claude/skills", help="skill folder (default ~/.claude/skills; other agents: ~/.agents/skills)")
+    p.set_defaults(func=cmd_install_skill)
+
+    p = sub.add_parser("bridge", help="make pob4agents (pob2) calculate with this fork's engine")
+    p.add_argument("pob2_engine", help="engine folder of an installed pob2 (engineDir in `pob2 status`)")
+    p.add_argument("-o", "--output", required=True, help="new engine folder to create")
+    p.set_defaults(func=cmd_bridge)
 
     p = sub.add_parser("list", help="list skills | items | config | node <query>")
     p.add_argument("what", choices=["skills", "items", "config", "node"])
