@@ -7,26 +7,54 @@
 </p>
 
 > **This is an extended fork** of [PathOfBuildingCommunity/PathOfBuilding-PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) for PoE2 1.0.
-> Additions: PoE2 1.0 Impale (Spectral and Electrified Impales, automatic Impales Extracted per second),
-> Verisium Manifestation minions, Herald of Chayula Decay and explosions, PoE2 1.0 poison mods (elemental damage contributing to Poison,
-> Necrotic Poison from weapons, Lethal Venom limit, Ambush), and AI / command line support (see below). The app updates only from this fork (branch `main`).
+> The app updates only from this fork (branch `main`).
+
+## What this fork adds
+* **Impale (PoE2 1.0)**: Spectral and Electrified Impales with their explosions, and Impales Extracted per second worked out from your skills
+* **Minions**: Verisium Manifestations, and the Knight's Squire with its own gear
+* **Knight**: Valour, Glory and Banner uptime, Enduring Legacy, Bannerlord Standards
+* **Herald of Chayula**: Decay and explosions
+* **Poison (PoE2 1.0)**: elemental damage contributing to Poison, Necrotic Poison from weapons, Lethal Venom limit, Ambush
+* **AI support**: a command line that lets an AI assistant calculate, rank and shop for your build ([see below](#ai-support))
+
+The [changelog](CHANGELOG.md) has the details.
 
 ## Download
 Head over to the [Releases](https://github.com/Klosiek/PathOfBuilding-PoE2/releases) page and download `PoB2-portable.zip`.
 Unzip it anywhere and run `Path of Building-PoE2.exe`.
 
 ## AI support
-This fork can be driven entirely from the command line, so AI assistants (Claude, ChatGPT, Codex, etc.) and scripts
-can calculate builds without the UI. Every command takes a PoB code, an XML file or a pobb.in / poe.ninja / pastebin link and prints JSON.
+AI assistants (Claude, ChatGPT, Codex and others) and scripts can use this fork without opening the app. The answers come from
+Path of Building's own calculations, not from the AI's memory.
 
-* `python ai/pobai.py stats BUILD --skill "Whirling Blades" --boss pinnacle`: DPS, EHP, resistances and other main numbers
-* `python ai/pobai.py compare BUILD --variants variants.json`: what-if comparisons (items, gems, passives, config, custom mods)
-* `python ai/pobai.py weights BUILD`: stat weights (how much DPS / EHP each stat gives)
-* `python ai/pobai.py tree BUILD --max-points 6`: best passives per point
-* `python ai/pobai.py list skills|items|config|node BUILD`: what is in the build and which config options exist
+A build can be a PoB code, an XML file, or a pobb.in, poe.ninja PoB or pastebin link. Commands print JSON; add `--table` for a short summary.
 
-Requirements: Python 3 and LuaJIT 2.1. Run `python ai/pobai.py setup` once.
-Full guide for AI agents, scenario format and roadmap: [AI_GUIDE.md](AI_GUIDE.md).
+| Question | Command |
+|---|---|
+| What is this build, and what does PoB leave out of its numbers? | `python ai/pobai.py audit BUILD` |
+| Which support gem adds the most? | `python ai/pobai.py supports BUILD --skill "Blade of Night"` |
+| Which amulet anoint is best? | `python ai/pobai.py anoints BUILD` |
+| Which rune is best for a socket? | `python ai/pobai.py runes BUILD --slot "Body Armour" --by ehp` |
+| What is each item, passive or gem worth? | `python ai/pobai.py worth BUILD --kind items` |
+| Which passives are best per point? | `python ai/pobai.py tree BUILD` |
+| Which stats matter most? | `python ai/pobai.py weights BUILD` |
+| What should I buy? | `python ai/pobai.py trade BUILD --slot "Ring 2"` (Instant Buyout link, weighted for the build) |
+| What if I change several things? | `python ai/pobai.py compare BUILD --variants variants.json` |
+
+A 0% result can mean that PoB does not model something, not that it is useless. `audit` lists those lines.
+
+### Setup
+1. Install Python 3.8+ and LuaJIT 2.1 (Windows: `scoop install luajit`). Linux and macOS steps are in [AI_GUIDE.md](AI_GUIDE.md#1-setup-once).
+2. In the folder of this repository or of the unzipped release, run `python ai/pobai.py setup`.
+3. For Claude Code, run `python ai/pobai.py install-skill`. It teaches Claude when and how to use these commands.
+   For other agents, add `--dir ~/.agents/skills` or point the agent at [AI_GUIDE.md](AI_GUIDE.md).
+
+The first command starts a background process that keeps PoB loaded, so follow-up questions about the same build are answered faster.
+It is reachable only from your computer and exits after 15 idle minutes. `python ai/pobai.py stop` ends it at once.
+
+### Together with pob4agents
+[pob4agents](https://github.com/Path-of-Agents/pob4agents) adds crafting costs and waystone regexes. `python ai/pobai.py bridge` lets it
+calculate with this fork's engine, Impale included. See [AI_GUIDE.md](AI_GUIDE.md#9-using-pob4agents-with-this-engine).
 
 ## Features
 * Comprehensive offence + defence calculations:

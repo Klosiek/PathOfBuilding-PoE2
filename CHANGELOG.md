@@ -1,10 +1,11 @@
 # Changelog (Klosiek fork of Path of Building for PoE2)
 
-## Unreleased
+## v0.27.4
 - AI CLI: `audit` lists every mod line PoB leaves out of its numbers, next to the stats, skills and PoB warnings.
 - AI CLI: rankings with one command: `supports`, `anoints`, `runes`, and `worth` (what each item, passive or gem adds).
 - AI CLI: `trade` makes a trade search link weighted for the build (Instant Buyout only).
 - AI CLI: a background server keeps PoB loaded; repeated commands take under a second instead of about 5.
+- README and AI_GUIDE.md describe the new AI commands.
 - AI CLI: `install-skill` installs an agent skill; `bridge` lets pob4agents (`pob2`) calculate with this fork's engine.
 
 ## v0.27.3
