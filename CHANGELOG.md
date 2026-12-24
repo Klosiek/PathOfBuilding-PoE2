@@ -1,5 +1,10 @@
 # Changelog (Klosiek fork of Path of Building for PoE2)
 
+## v0.27.5
+- Emergent Possibility (rune) is calculated. Gloves: 1% of Damage as Extra Damage of a random Element per Rune socketed in equipped items (Soul Cores and Idols do not count, only the active weapon set does). Body Armour: 15% of Chaos Damage from Hits taken as a random Element. Boots: Runic Ward Regeneration Rate while Sprinting (config "Are you Sprinting?").
+- "X% of Chaos Damage from Hits taken as Damage of a random Element" also works on other items.
+- Augment stats that wrap over two lines are joined when a rune is socketed, so PoB can read them.
+
 ## v0.27.4
 - AI CLI: `audit` lists every mod line PoB leaves out of its numbers, next to the stats, skills and PoB warnings.
 - AI CLI: rankings with one command: `supports`, `anoints`, `runes`, and `worth` (what each item, passive or gem adds).

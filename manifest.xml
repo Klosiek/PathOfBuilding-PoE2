@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <PoBVersion>
-	<Version number="0.27.4" />
+	<Version number="0.27.5" />
 	<Source part="default" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/" />
 	<Source part="runtime" platform="win32" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/runtime/" />
 	<Source part="program" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/src/" />
@@ -136,7 +136,7 @@
 	<File name="Classes/GemSelectControl.lua" part="program" sha1="33a512e8efe29d1fbb15555a9dea28c8ce997d08" />
 	<File name="Classes/GemTooltip.lua" part="program" sha1="248cccc6410f8a14cd67a0094951144380c42ba0" />
 	<File name="Classes/ImportTab.lua" part="program" sha1="880cfcba05c7d6419e94a7b4dc8469c05388a3c1" />
-	<File name="Classes/Item.lua" part="program" sha1="da3f1fedb115eaf692c48c3edcda2e4c313dfe7a" />
+	<File name="Classes/Item.lua" part="program" sha1="461d4e23ac488f2535e3143399ab5b0e4ae3bcc8" />
 	<File name="Classes/ItemDBControl.lua" part="program" sha1="b5717160cf15b123402ff1a6452f301b79532681" />
 	<File name="Classes/ItemListControl.lua" part="program" sha1="f2b0b460e44f4db660e3e32889fddea7862e69d7" />
 	<File name="Classes/ItemSetListControl.lua" part="program" sha1="babafa3312d77609a652a8e1f4b589354abd98b6" />
@@ -237,7 +237,7 @@
 	<File name="Data/Misc.lua" part="program" sha1="9010cead0ed6cd3d7bd4cee9728fcb2df10f27d2" />
 	<File name="Data/ModAssassinCoin.lua" part="program" sha1="0234052f5649329d1951535e91f426b971347686" />
 	<File name="Data/ModBloodmarked.lua" part="program" sha1="4643602f9de5f5a27886bf53bd2f73f8841e0b73" />
-	<File name="Data/ModCache.lua" part="program" sha1="589f89cd2e9a80483dc85fff070a8ff0802aa0f4" />
+	<File name="Data/ModCache.lua" part="program" sha1="56611f420aab703e6e0acaa71f7ca523e8a440ae" />
 	<File name="Data/ModCharm.lua" part="program" sha1="4efa873b93d35dd7b0e3a09306e20713409b0d49" />
 	<File name="Data/ModCorrupted.lua" part="program" sha1="f94931b6d73e9bb7632ff07fa591198d14e6336f" />
 	<File name="Data/ModFlask.lua" part="program" sha1="b64fe7feec19055e9f174e5ceebffafa06358acc" />
@@ -1363,7 +1363,7 @@
 	<File name="Modules/CalcPerform.lua" part="program" sha1="d4b4396292f3172389a18b5435dd588d401ed09c" />
 	<File name="Modules/Calcs.lua" part="program" sha1="ee408ffc5f555e5ac1b6caa3686b3c6bd478f21e" />
 	<File name="Modules/CalcSections.lua" part="program" sha1="039926d1d20628ba6fc29beceb962a1775140008" />
-	<File name="Modules/CalcSetup.lua" part="program" sha1="008200acd3e6411f2f157b20d4029c65c052f89f" />
+	<File name="Modules/CalcSetup.lua" part="program" sha1="39e2107d3f5cd64677004bfaf899a8fd8d6b9ea6" />
 	<File name="Modules/CalcTools.lua" part="program" sha1="24e4e0e3b23c500a81eb99f742155fb390663021" />
 	<File name="Modules/CalcTriggers.lua" part="program" sha1="5aa03f3822b476c19fd86ffbb9c928937e9958dd" />
 	<File name="Modules/Common.lua" part="program" sha1="a5f95c03cccf0bc9cd28b8b84160c1d8d41f30f3" />
@@ -1374,7 +1374,7 @@
 	<File name="Modules/ItemSlotHelper.lua" part="program" sha1="72d614f0cdaf15826d86d1096e8121f182142074" />
 	<File name="Modules/ItemTools.lua" part="program" sha1="f8e98ef496304d18574648f14ad84f0220e7a4b0" />
 	<File name="Modules/Main.lua" part="program" sha1="dffb73e87f85ee93426912e9fcb4b800dd8da2a3" />
-	<File name="Modules/ModParser.lua" part="program" sha1="b11d66ab7f96e90b46129b451336cc4160b8436c" />
+	<File name="Modules/ModParser.lua" part="program" sha1="49ecbcbcbd47e19e36c5d5b7feb592f8822ed698" />
 	<File name="Modules/ModTools.lua" part="program" sha1="3a11156039ee5940d68cb3a86faf3b57a78b826b" />
 	<File name="Modules/StatDescriber.lua" part="program" sha1="8ae9c8b55e39698b9a5cd210f6c806d89096a9bf" />
 	<File name="Modules/Utils.lua" part="program" sha1="faa38c133d65764ca355bf9783b93898dda94c38" />

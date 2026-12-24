@@ -1496,7 +1496,8 @@ function ItemClass:ParseRaw(raw, rarity, highQuality, forcedBaseId)
 
 			local function getRuneLineParts(modLine)
 				local values = { }
-				local strippedModLine = modLine:gsub("(%d%.?%d*)", function(val)
+				-- A stat wrapped over two lines is identified by its first line
+				local strippedModLine = modLine:gsub("\n.*", ""):gsub("(%d%.?%d*)", function(val)
 					t_insert(values, tonumber(val))
 					return "#"
 				end)
@@ -2361,12 +2362,12 @@ function ItemClass:UpdateRunes()
 				start = e + 1
 				return tonumber(num) + tonumber(other)
 			end)
-			local parseLine = statOrder[orderKey].line:gsub("^Bonded:%s*", "")
+			local parseLine = statOrder[orderKey].line:gsub("^Bonded:%s*", ""):gsub("\n", " ")
 			local modList, extra = modLib.parseMod(parseLine)
 			statOrder[orderKey].modList = modList or { }
 			statOrder[orderKey].extra = extra
 		else
-			local modList, extra = modLib.parseMod(line)
+			local modList, extra = modLib.parseMod((line:gsub("\n", " ")))
 			local modLine = { line = displayLine, order = orderValue, modList = modList or { }, extra = extra, rune = true, enchant = true, augmentType = mod.type }
 			if bonded then
 				modLine.bonded = true
@@ -2381,6 +2382,25 @@ function ItemClass:UpdateRunes()
 			statOrder[orderKey] = modLine
 		end
 		return statOrder[orderKey]
+	end
+	-- Some augment stats are wrapped over two lines. Join them if they only parse together, as ParseRaw does.
+	local addModLines = function(mod, lines, bonded, fromIdolUnlockSource)
+		local addedLines = { }
+		local i = 1
+		while lines[i] do
+			local line, order = lines[i], lines.statOrder and lines.statOrder[i]
+			local modList, extra = modLib.parseMod(line)
+			if (not modList or extra) and lines[i + 1] then
+				modList, extra = modLib.parseMod(line .. " " .. lines[i + 1], true)
+				if modList and not extra then
+					line = line .. "\n" .. lines[i + 1]
+					i = i + 1
+				end
+			end
+			t_insert(addedLines, addModLine(mod, line, order, bonded, fromIdolUnlockSource))
+			i = i + 1
+		end
+		return addedLines
 	end
 	local baseType, specificType = self:GetSocketedAugmentTypes()
 	local soulCoreTypes = self.socketedSoulCoreTypes
@@ -2405,8 +2425,7 @@ function ItemClass:UpdateRunes()
 			end
 			for _, mod in ipairs(gatheredMods) do
 				local unlocksOtherIdols = false
-				for i, modLine in ipairs(mod) do
-					local addedLine = addModLine(mod, modLine, mod.statOrder and mod.statOrder[i], false)
+				for _, addedLine in ipairs(addModLines(mod, mod, false)) do
 					for _, parsedMod in ipairs(addedLine.modList) do
 						if parsedMod.name == "SocketedIdolsUseBondedModifiers" then
 							unlocksOtherIdols = true
@@ -2414,9 +2433,7 @@ function ItemClass:UpdateRunes()
 					end
 				end
 				if mod.bonded then
-					for i, modLine in ipairs(mod.bonded) do
-						addModLine(mod, modLine, mod.bonded.statOrder and mod.bonded.statOrder[i], true, unlocksOtherIdols)
-					end
+					addModLines(mod, mod.bonded, true, unlocksOtherIdols)
 				end
 			end
 		end
