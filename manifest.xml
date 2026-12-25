@@ -135,7 +135,7 @@
 	<File name="Classes/FolderListControl.lua" part="program" sha1="3ecda11e69a764123c8a7cd3800f5ec28f2e56eb" />
 	<File name="Classes/GemSelectControl.lua" part="program" sha1="33a512e8efe29d1fbb15555a9dea28c8ce997d08" />
 	<File name="Classes/GemTooltip.lua" part="program" sha1="248cccc6410f8a14cd67a0094951144380c42ba0" />
-	<File name="Classes/ImportTab.lua" part="program" sha1="880cfcba05c7d6419e94a7b4dc8469c05388a3c1" />
+	<File name="Classes/ImportTab.lua" part="program" sha1="d682e05ecb0594cac18ff6e0bf2da7f9cc98bb55" />
 	<File name="Classes/Item.lua" part="program" sha1="461d4e23ac488f2535e3143399ab5b0e4ae3bcc8" />
 	<File name="Classes/ItemDBControl.lua" part="program" sha1="b5717160cf15b123402ff1a6452f301b79532681" />
 	<File name="Classes/ItemListControl.lua" part="program" sha1="f2b0b460e44f4db660e3e32889fddea7862e69d7" />
@@ -1353,7 +1353,7 @@
 	<File name="Modules/BuildExportPoE2.lua" part="program" sha1="87c46a54388f0be108dfded95624f2cc1cf3e020" />
 	<File name="Modules/BuildList.lua" part="program" sha1="e6f368d53248431724420bd86d7b9eede4773c79" />
 	<File name="Modules/BuildListHelpers.lua" part="program" sha1="cd13794813cbcda8f4d16c6826307a115dab39ab" />
-	<File name="Modules/BuildSiteTools.lua" part="program" sha1="a63462275c168bfb17c1a937a08ab5c26fd15f05" />
+	<File name="Modules/BuildSiteTools.lua" part="program" sha1="6a9c22e04484b7ac82a11316d294f78f1b1ad2f5" />
 	<File name="Modules/CalcActiveSkill.lua" part="program" sha1="ba11375ad5732a46d3b1eb13dc9475295dfd1c24" />
 	<File name="Modules/CalcBase.lua" part="program" sha1="489a0b1837df4132e77edb74a661f79811a7e662" />
 	<File name="Modules/CalcBreakdown.lua" part="program" sha1="ee8cc0b826bedc2705cf075832579af4b5e2d09c" />

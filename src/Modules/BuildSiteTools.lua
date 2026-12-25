@@ -4,6 +4,8 @@
 -- Functions used to import and export PoB build codes from external websites
 --
 
+local dkjson = require "dkjson"
+
 buildSites = { }
 
 -- Import/Export websites list used in dropdowns
@@ -32,6 +34,10 @@ buildSites.websiteList = {
 	{
 		label = "poe.ninja", id = "PoeNinja", matchURL = "^https://poe2?%.ninja/?p?o?e?2?/pob/.+", regexURL = "poe2?%.ninja/?p?o?e?2?/pob/(.+)%s*$", downloadURL = "poe.ninja/poe2/pob/raw/%1",
 		codeOut = "", postUrl = "https://poe.ninja/poe2/pob/api/upload", postFields = "code=", linkURL="poe.ninja/poe2/pob/%1"
+	},
+	{
+		-- A poe.ninja character page: its PoB code does not hold the Squire's gear, so the import reads the character data
+		label = "poe.ninja character", id = "PoeNinjaCharacter", matchURL = "^https://poe2?%.ninja/poe2/builds/[^/]+/character/[^/]+/[^/?#%s]+", ninjaCharacter = true,
 	},
 	{ 
 		label = "poe2db.tw", id = "PoE2DB", matchURL = "^https://poe2db%.tw/pob/.+", regexURL = "poe2db%.tw/pob/(.+)%s*$", downloadURL = "poe2db.tw/pob/%1/raw",
@@ -93,7 +99,7 @@ function buildSites.DownloadBuild(link, websiteInfo, callback)
 	-- Only called on program start via protocol handler
 	if not websiteInfo then
 		for _, siteInfo in ipairs(buildSites.websiteList) do
-			if link:match("^pob2:[/\\]*" .. siteInfo.id:lower() .. "[/\\]+(.+)") then
+			if siteInfo.downloadURL and link:match("^pob2:[/\\]*" .. siteInfo.id:lower() .. "[/\\]+(.+)") then
 				siteCodeURL = link:gsub("^pob2:[/\\]*" .. siteInfo.id:lower() .. "[/\\]+(.+)", "https://" .. siteInfo.downloadURL)
 				websiteInfo = siteInfo
 				break
@@ -115,6 +121,45 @@ function buildSites.DownloadBuild(link, websiteInfo, callback)
 	end
 end
 
+--- Downloads a character from its poe.ninja character page (PoB code plus the Squire's gear)
+--- @param link string e.g. https://poe.ninja/poe2/builds/<league>/character/<account>/<name>
+--- @param callback function Called with (true, characterData) or (false, errorMessage)
+function buildSites.DownloadNinjaCharacter(link, callback)
+	local account, name = link:match("/character/([^/]+)/([^/?#%s]+)")
+	if not account then
+		callback(false, "Not a poe.ninja character link")
+		return
+	end
+	local pageURL = link:gsub("[?#].*$", "")
+	launch:DownloadPage(pageURL, function(response, errMsg)
+		if errMsg then
+			callback(false, "poe.ninja page: "..errMsg)
+			return
+		end
+		-- The page names the build snapshot that its character API is served from
+		local body = response.body:gsub("&quot;", '"')
+		local version = body:match('"version":%[0,"(%x+)"%]')
+		local snapshot = body:match('"snapshotName":%[0,"([^"]+)"%]')
+		if not version or not snapshot then
+			callback(false, "poe.ninja page: build snapshot not found")
+			return
+		end
+		local apiURL = "https://poe.ninja/api/protected/characters/poe2/builds/"..version.."/character?account="..account.."&name="..name.."&overview="..snapshot
+		launch:DownloadPage(apiURL, function(apiResponse, apiErrMsg)
+			if apiErrMsg then
+				callback(false, "poe.ninja character data: "..apiErrMsg)
+				return
+			end
+			local data = dkjson.decode(apiResponse.body)
+			if type(data) ~= "table" or not data.pathOfBuildingExport then
+				callback(false, "poe.ninja character data: no PoB code")
+				return
+			end
+			callback(true, data)
+		end)
+	end)
+end
+
 -- Parses and converts URI's to import links. Currently only supports protocol handler URI's, extend as needed.
 --- @param uri string Example: pob2://pobbin/<id> or pob2://poeninja/<id>
 function buildSites.ParseImportLinkFromURI(uri)
@@ -122,7 +167,7 @@ function buildSites.ParseImportLinkFromURI(uri)
 	
 	-- Check if it's an URI from protocol handler
 	for _, siteInfo in ipairs(buildSites.websiteList) do
-		if uri:match("^pob2:[/\\]*" .. siteInfo.id:lower() .. "[/\\]+(.+)") then
+		if siteInfo.linkURL and uri:match("^pob2:[/\\]*" .. siteInfo.id:lower() .. "[/\\]+(.+)") then
 			importLink = uri:gsub("^pob2:[/\\]*" .. siteInfo.id:lower() .. "[/\\]+(.+)", "https://" .. siteInfo.linkURL)
 			break
 		end

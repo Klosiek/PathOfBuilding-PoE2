@@ -205,6 +205,7 @@ function ImportTabClass:ImportTab(build)
 
 	local importCodeHandle = function (buf)
 		self.importCodeSite = nil
+		self.importSquireItems = nil
 		self.importCodeDetail = ""
 		self.importCodeXML = nil
 		self.importCodeValid = false
@@ -280,7 +281,11 @@ function ImportTabClass:ImportTab(build)
 		if self.controls.importCodeMode.selIndex == 1 then
 			main:OpenConfirmPopup("Build Import", colorCodes.WARNING.."Warning:^7 Importing to the current build will erase ALL existing data for this build.", "Import", function()
 				self.build:Shutdown()
+				local squireItems = self.importSquireItems
 				self.build:Init(self.build.dbFileName, self.build.buildName, self.importCodeXML, false, self.importCodeSite and self.controls.importCodeIn.buf or nil)
+				if squireItems then
+					self.build.importTab:ImportSquireItems(squireItems)
+				end
 				self.build.viewMode = "TREE"
 			end)
 		elseif self.controls.importCodeMode.selIndex == 3 then
@@ -294,7 +299,11 @@ function ImportTabClass:ImportTab(build)
 			end
 		else
 			self.build:Shutdown()
+			local squireItems = self.importSquireItems
 			self.build:Init(false, "Imported build", self.importCodeXML, false, self.importCodeSite and self.controls.importCodeIn.buf or nil)
+			if squireItems then
+				self.build.importTab:ImportSquireItems(squireItems)
+			end
 			self.build.viewMode = "TREE"
 		end
 	end
@@ -314,6 +323,23 @@ function ImportTabClass:ImportTab(build)
 		return (self.build.dbFileName or self.controls.importCodeMode.selIndex == 3) and self.importCodeValid
 	end
 	self.controls.importCodeGo = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.importCodeMode, "RIGHT" }, { 8, 0, 160, 20 }, "Import", function()
+		if self.importCodeSite and not self.importCodeXML and buildSites.websiteList[self.importCodeSite].ninjaCharacter then
+			self.importCodeFetching = true
+			buildSites.DownloadNinjaCharacter(self.controls.importCodeIn.buf, function(isSuccess, data)
+				self.importCodeFetching = false
+				if not isSuccess then
+					self.importCodeDetail = colorCodes.NEGATIVE..data
+					self.importCodeValid = false
+				else
+					local site = self.importCodeSite
+					importCodeHandle(data.pathOfBuildingExport)
+					self.importCodeSite = site
+					self.importSquireItems = data.squireItems and #data.squireItems > 0 and data.squireItems or nil
+					importSelectedBuild()
+				end
+			end)
+			return
+		end
 		if self.importCodeSite and not self.importCodeXML then
 			self.importCodeFetching = true
 			local selectedWebsite = buildSites.websiteList[self.importCodeSite]
@@ -1126,6 +1152,28 @@ local function getSquireItemSet(itemsTab)
 		end
 	end
 	return itemsTab:NewItemSet(nil, "Squire")
+end
+
+-- Squire (Knight) gear given outside the character data, e.g. poe.ninja's "squireItems"
+function ImportTabClass:ImportSquireItems(squireItems)
+	local squireSet = getSquireItemSet(self.build.itemsTab)
+	squireSet.weaponSet = 1
+	for _, entry in ipairs(squireItems) do
+		self:ImportItem(entry.itemData or entry, nil, squireSet)
+	end
+	local linked = false
+	for _, group in ipairs(self.build.skillsTab.socketGroupList) do
+		local gem = group.gemList[1]
+		if gem and gem.skillId == "SquireCompanionPlayer" then
+			gem.skillMinionItemSet = squireSet.id
+			gem.skillMinionItemSetCalcs = squireSet.id
+			linked = true
+		end
+	end
+	self.build.itemsTab:PopulateSlots()
+	self.build.itemsTab:AddUndoState()
+	self.build.buildFlag = true
+	return linked
 end
 
 function ImportTabClass:ImportItemsAndSkills(charData)

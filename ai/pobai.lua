@@ -62,27 +62,9 @@ local function loadBase()
 	end
 	if req.squireItems then
 		-- Squire (Knight) gear: PoE API item JSON, e.g. poe.ninja "squireItems" or the API "squire" list
-		local itemsTab = build.itemsTab
-		local squireSet
-		for _, id in ipairs(itemsTab.itemSetOrderList) do
-			local set = itemsTab.itemSets[id]
-			if set ~= itemsTab.activeItemSet and set.title == "Squire" then squireSet = set end
+		if not build.importTab:ImportSquireItems(req.squireItems) then
+			warn("squireItems given but the build has no Summon Squire gem")
 		end
-		squireSet = squireSet or itemsTab:NewItemSet(nil, "Squire")
-		squireSet.weaponSet = 1
-		for _, itemData in ipairs(req.squireItems) do
-			build.importTab:ImportItem(itemData, nil, squireSet)
-		end
-		local linked = false
-		for _, group in ipairs(build.skillsTab.socketGroupList) do
-			local gem = group.gemList[1]
-			if gem and gem.skillId == "SquireCompanionPlayer" then
-				gem.skillMinionItemSet = squireSet.id
-				gem.skillMinionItemSetCalcs = squireSet.id
-				linked = true
-			end
-		end
-		if not linked then warn("squireItems given but the build has no Summon Squire gem") end
 	end
 	recalc()
 end

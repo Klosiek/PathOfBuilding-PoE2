@@ -4,6 +4,7 @@
 - Emergent Possibility (rune) is calculated. Gloves: 1% of Damage as Extra Damage of a random Element per Rune socketed in equipped items (Soul Cores and Idols do not count, only the active weapon set does). Body Armour: 15% of Chaos Damage from Hits taken as a random Element. Boots: Runic Ward Regeneration Rate while Sprinting (config "Are you Sprinting?").
 - "X% of Chaos Damage from Hits taken as Damage of a random Element" also works on other items.
 - Augment stats that wrap over two lines are joined when a rune is socketed, so PoB can read them.
+- Import: a poe.ninja character page link (poe.ninja/poe2/builds/<league>/character/<account>/<name>) can be pasted in "Import from website". PoB reads the character data from poe.ninja and also imports the Knight's Squire gear (item set "Squire", linked to Summon Squire). A poe.ninja PoB link (poe.ninja/poe2/pob/...) has no Squire gear, because poe.ninja leaves it out of the PoB code.
 
 ## v0.27.4
 - AI CLI: `audit` lists every mod line PoB leaves out of its numbers, next to the stats, skills and PoB warnings.
