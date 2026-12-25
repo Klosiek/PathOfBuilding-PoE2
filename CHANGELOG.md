@@ -5,7 +5,7 @@
 - "X% of Chaos Damage from Hits taken as Damage of a random Element" also works on other items.
 - Augment stats that wrap over two lines are joined when a rune is socketed, so PoB can read them.
 - Import: a poe.ninja character page link (poe.ninja/poe2/builds/<league>/character/<account>/<name>) can be pasted in "Import from website". PoB reads the character data from poe.ninja and also imports the Knight's Squire gear (item set "Squire", linked to Summon Squire). A poe.ninja PoB link (poe.ninja/poe2/pob/...) has no Squire gear, because poe.ninja leaves it out of the PoB code.
-- If poe.ninja refuses PoB (Response code 403), PoB opens the character data in your web browser: copy the whole page (Ctrl+A, Ctrl+C) and paste it into the same import box. Pasted poe.ninja character data imports the build with the Squire gear.
+- If poe.ninja refuses PoB (Response code 403), PoB opens the character page in your web browser. Copy the character data there with the "Copy for PoB" bookmarklet (docs/poeNinjaCharacterImport.md) and paste it into the same import box: the build is imported with the Squire gear.
 
 ## v0.27.4
 - AI CLI: `audit` lists every mod line PoB leaves out of its numbers, next to the stats, skills and PoB warnings.

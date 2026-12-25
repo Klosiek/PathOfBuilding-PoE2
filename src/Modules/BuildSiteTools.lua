@@ -134,30 +134,31 @@ end
 
 --- Downloads a character from its poe.ninja character page (PoB code plus the Squire's gear)
 --- @param link string e.g. https://poe.ninja/poe2/builds/<league>/character/<account>/<name>
---- @param callback function Called with (true, characterData) or (false, errorMessage, apiURL); apiURL, when known, can be
---- opened in a web browser so the character data can be copied and pasted into the import box instead
+--- @param callback function Called with (true, characterData) or (false, errorMessage, pageURL); when poe.ninja refuses PoB,
+--- the character page can be opened in a web browser and the data copied from there (see the "Copy for PoB" bookmarklet)
 function buildSites.DownloadNinjaCharacter(link, callback)
 	local leagueUrl, account, name = link:match("/builds/([^/]+)/character/([^/]+)/([^/?#%s]+)")
 	if not account then
 		callback(false, "Not a poe.ninja character link")
 		return
 	end
+	local pageURL = link:gsub("[?#].*$", "")
 	local function downloadCharacter(apiURL)
 		launch:DownloadPage(apiURL, function(response, errMsg)
 			if errMsg then
-				callback(false, "poe.ninja character data: "..errMsg, apiURL)
+				callback(false, "poe.ninja character data: "..errMsg, pageURL)
 				return
 			end
 			local data = buildSites.DecodeNinjaCharacter(response.body)
 			if not data then
-				callback(false, "poe.ninja character data: no PoB code", apiURL)
+				callback(false, "poe.ninja character data: no PoB code", pageURL)
 				return
 			end
 			callback(true, data)
 		end)
 	end
 	-- The character page names the build snapshot; if poe.ninja refuses the page, the league list gives its name
-	launch:DownloadPage(link:gsub("[?#].*$", ""), function(response, errMsg)
+	launch:DownloadPage(pageURL, function(response, errMsg)
 		local body = not errMsg and response.body:gsub("&quot;", '"') or ""
 		local version = body:match('"version":%[0,"(%x+)"%]')
 		local overview = body:match('"snapshotName":%[0,"([^"]+)"%]')
@@ -173,7 +174,7 @@ function buildSites.DownloadNinjaCharacter(link, callback)
 					return
 				end
 			end
-			callback(false, "poe.ninja page: "..(errMsg or stateErrMsg or "build snapshot not found"))
+			callback(false, "poe.ninja page: "..(errMsg or stateErrMsg or "build snapshot not found"), pageURL)
 		end)
 	end)
 end

@@ -344,12 +344,12 @@ function ImportTabClass:ImportTab(build)
 	self.controls.importCodeGo = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.importCodeMode, "RIGHT" }, { 8, 0, 160, 20 }, "Import", function()
 		if self.importCodeSite and not self.importCodeXML and buildSites.websiteList[self.importCodeSite].ninjaCharacter then
 			self.importCodeFetching = true
-			buildSites.DownloadNinjaCharacter(self.controls.importCodeIn.buf, function(isSuccess, data, apiURL)
+			buildSites.DownloadNinjaCharacter(self.controls.importCodeIn.buf, function(isSuccess, data, pageURL)
 				self.importCodeFetching = false
-				if not isSuccess and apiURL then
-					-- poe.ninja may refuse PoB but serve a web browser: the user copies the character data from there
-					OpenURL(apiURL)
-					self.importCodeDetail = colorCodes.WARNING.."poe.ninja refused PoB ("..(data:match("%d+$") or "error").."). Copy the page opened in your browser (Ctrl+A, Ctrl+C) and paste it here."
+				if not isSuccess and pageURL then
+					-- poe.ninja may refuse PoB but serves its own page in a web browser: the user copies the character data there
+					OpenURL(pageURL)
+					self.importCodeDetail = colorCodes.WARNING.."poe.ninja refused PoB ("..(data:match("%d+$") or "error").."). On the page opened in your browser click the \"Copy for PoB\" bookmark, then paste here."
 					self.importCodeValid = false
 				elseif not isSuccess then
 					self.importCodeDetail = colorCodes.NEGATIVE..data
