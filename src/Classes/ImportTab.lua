@@ -239,6 +239,21 @@ function ImportTabClass:ImportTab(build)
 			end
 		end
 
+		-- poe.ninja character data pasted from a web browser: PoB code plus the Squire's gear
+		if urlText:match("^[^{]*{") and urlText:match('"pathOfBuildingExport"') then
+			local ninjaData = buildSites.DecodeNinjaCharacter(urlText)
+			local xmlText = ninjaData and Inflate(common.base64.decode(ninjaData.pathOfBuildingExport:gsub("-","+"):gsub("_","/")))
+			if not xmlText then
+				self.importCodeDetail = colorCodes.NEGATIVE.."Invalid poe.ninja character data"
+				return
+			end
+			self.importCodeXML = xmlText
+			self.importSquireItems = ninjaData.squireItems and #ninjaData.squireItems > 0 and ninjaData.squireItems or nil
+			self.importCodeValid = true
+			self.importCodeDetail = colorCodes.POSITIVE.."poe.ninja character data is valid"..(self.importSquireItems and " (with Squire gear)" or "")
+			return
+		end
+
 		-- If we are in dev mode and the string is a json
 		if launch.devMode and urlText:match("^%{.*%}$") ~= nil then
 			local jsonData, _, errDecode = dkjson.decode(urlText)
@@ -314,6 +329,10 @@ function ImportTabClass:ImportTab(build)
 			self.controls.importCodeGo.onClick()
 		end
 	end
+	-- Pasted poe.ninja character data can span several lines
+	self.controls.importCodeIn.pasteFilter = function(text)
+		return (text:gsub("[\r\n\t]", " "))
+	end
 	self.controls.importCodeState = new("LabelControl"):LabelControl({ "LEFT", self.controls.importCodeIn, "RIGHT" }, { 8, 0, 0, 16 })
 	self.controls.importCodeState.label = function()
 		return self.importCodeDetail or ""
@@ -325,9 +344,14 @@ function ImportTabClass:ImportTab(build)
 	self.controls.importCodeGo = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.importCodeMode, "RIGHT" }, { 8, 0, 160, 20 }, "Import", function()
 		if self.importCodeSite and not self.importCodeXML and buildSites.websiteList[self.importCodeSite].ninjaCharacter then
 			self.importCodeFetching = true
-			buildSites.DownloadNinjaCharacter(self.controls.importCodeIn.buf, function(isSuccess, data)
+			buildSites.DownloadNinjaCharacter(self.controls.importCodeIn.buf, function(isSuccess, data, apiURL)
 				self.importCodeFetching = false
-				if not isSuccess then
+				if not isSuccess and apiURL then
+					-- poe.ninja may refuse PoB but serve a web browser: the user copies the character data from there
+					OpenURL(apiURL)
+					self.importCodeDetail = colorCodes.WARNING.."poe.ninja refused PoB ("..(data:match("%d+$") or "error").."). Copy the page opened in your browser (Ctrl+A, Ctrl+C) and paste it here."
+					self.importCodeValid = false
+				elseif not isSuccess then
 					self.importCodeDetail = colorCodes.NEGATIVE..data
 					self.importCodeValid = false
 				else

@@ -121,43 +121,72 @@ function buildSites.DownloadBuild(link, websiteInfo, callback)
 	end
 end
 
+--- Builds the poe.ninja character API URL. The build snapshot hash in the path is not checked by poe.ninja, the overview
+--- (snapshot name, e.g. "conquerors-of-wraeclast") is.
+local function ninjaCharacterApiURL(version, account, name, overview)
+	return "https://poe.ninja/api/protected/characters/poe2/builds/"..(version or "latest").."/character?account="..account.."&name="..name.."&overview="..overview
+end
+
+--- poe.ninja snapshot name from a league name, e.g. "Conquerors of Wraeclast" -> "conquerors-of-wraeclast"
+local function ninjaOverviewFromLeagueName(leagueName)
+	return (leagueName:lower():gsub("[^%w]+", "-"):gsub("^%-+", ""):gsub("%-+$", ""))
+end
+
 --- Downloads a character from its poe.ninja character page (PoB code plus the Squire's gear)
 --- @param link string e.g. https://poe.ninja/poe2/builds/<league>/character/<account>/<name>
---- @param callback function Called with (true, characterData) or (false, errorMessage)
+--- @param callback function Called with (true, characterData) or (false, errorMessage, apiURL); apiURL, when known, can be
+--- opened in a web browser so the character data can be copied and pasted into the import box instead
 function buildSites.DownloadNinjaCharacter(link, callback)
-	local account, name = link:match("/character/([^/]+)/([^/?#%s]+)")
+	local leagueUrl, account, name = link:match("/builds/([^/]+)/character/([^/]+)/([^/?#%s]+)")
 	if not account then
 		callback(false, "Not a poe.ninja character link")
 		return
 	end
-	local pageURL = link:gsub("[?#].*$", "")
-	launch:DownloadPage(pageURL, function(response, errMsg)
-		if errMsg then
-			callback(false, "poe.ninja page: "..errMsg)
-			return
-		end
-		-- The page names the build snapshot that its character API is served from
-		local body = response.body:gsub("&quot;", '"')
-		local version = body:match('"version":%[0,"(%x+)"%]')
-		local snapshot = body:match('"snapshotName":%[0,"([^"]+)"%]')
-		if not version or not snapshot then
-			callback(false, "poe.ninja page: build snapshot not found")
-			return
-		end
-		local apiURL = "https://poe.ninja/api/protected/characters/poe2/builds/"..version.."/character?account="..account.."&name="..name.."&overview="..snapshot
-		launch:DownloadPage(apiURL, function(apiResponse, apiErrMsg)
-			if apiErrMsg then
-				callback(false, "poe.ninja character data: "..apiErrMsg)
+	local function downloadCharacter(apiURL)
+		launch:DownloadPage(apiURL, function(response, errMsg)
+			if errMsg then
+				callback(false, "poe.ninja character data: "..errMsg, apiURL)
 				return
 			end
-			local data = dkjson.decode(apiResponse.body)
-			if type(data) ~= "table" or not data.pathOfBuildingExport then
-				callback(false, "poe.ninja character data: no PoB code")
+			local data = buildSites.DecodeNinjaCharacter(response.body)
+			if not data then
+				callback(false, "poe.ninja character data: no PoB code", apiURL)
 				return
 			end
 			callback(true, data)
 		end)
+	end
+	-- The character page names the build snapshot; if poe.ninja refuses the page, the league list gives its name
+	launch:DownloadPage(link:gsub("[?#].*$", ""), function(response, errMsg)
+		local body = not errMsg and response.body:gsub("&quot;", '"') or ""
+		local version = body:match('"version":%[0,"(%x+)"%]')
+		local overview = body:match('"snapshotName":%[0,"([^"]+)"%]')
+		if overview then
+			downloadCharacter(ninjaCharacterApiURL(version, account, name, overview))
+			return
+		end
+		launch:DownloadPage("https://poe.ninja/poe2/api/data/build-index-state", function(stateResponse, stateErrMsg)
+			local state = not stateErrMsg and dkjson.decode(stateResponse.body)
+			for _, league in ipairs(type(state) == "table" and state.leagueBuilds or { }) do
+				if league.leagueUrl == leagueUrl and league.leagueName then
+					downloadCharacter(ninjaCharacterApiURL(nil, account, name, ninjaOverviewFromLeagueName(league.leagueName)))
+					return
+				end
+			end
+			callback(false, "poe.ninja page: "..(errMsg or stateErrMsg or "build snapshot not found"))
+		end)
 	end)
+end
+
+--- Reads poe.ninja character data (JSON text, possibly with text around it from a copied browser page)
+--- @return table? data with pathOfBuildingExport and squireItems
+function buildSites.DecodeNinjaCharacter(text)
+	local json = text and text:match("^[^{]*(%{.*%})[^}]*$")
+	local data = json and dkjson.decode(json)
+	if type(data) ~= "table" or type(data.pathOfBuildingExport) ~= "string" then
+		return nil
+	end
+	return data
 end
 
 -- Parses and converts URI's to import links. Currently only supports protocol handler URI's, extend as needed.
