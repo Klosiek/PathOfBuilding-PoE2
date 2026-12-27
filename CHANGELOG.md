@@ -1,5 +1,8 @@
 # Changelog (Klosiek fork of Path of Building for PoE2)
 
+## v0.27.7
+- With "Show Minion Stats" ticked, the Calcs tab shows "Gem Level" (and Gem Quality) of the skill the minion uses, for example the Squire's Whirling Assault, with a breakdown: level from gem, items and corruption. Before, Gem Level was missing there, and without the tick it shows Summon Squire's own level.
+
 ## v0.27.6
 - Squire: "+X to Level of all ... Skills" and "+X% to Quality of all Skills" on the Squire's own gear (item set "Squire") now raise the Skill gems socketed in Summon Squire. Before, only the player's gear raised them. Example: Squire gloves with "+2 to Level of all Melee Skills" take Whirling Assault from level 21 to 23.
 

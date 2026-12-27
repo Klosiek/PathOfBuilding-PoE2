@@ -1,3 +1,10 @@
+VERSION[0.27.7][2026/12/27]
+
+--- Klosiek fork ---
+* With "Show Minion Stats" ticked, the Calcs tab shows "Gem Level" (and Gem Quality) of the skill the
+  minion uses, for example the Squire's Whirling Assault, with a breakdown: level from gem, items and
+  corruption. Before, Gem Level was missing there, and without the tick it shows Summon Squire's own level.
+
 VERSION[0.27.6][2026/12/27]
 
 --- Klosiek fork ---

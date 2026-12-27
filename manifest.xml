@@ -1,11 +1,11 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <PoBVersion>
-	<Version number="0.27.6" />
+	<Version number="0.27.7" />
 	<Source part="default" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/" />
 	<Source part="runtime" platform="win32" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/runtime/" />
 	<Source part="program" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/src/" />
 	<Source part="tree" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/src/" />
-	<File name="changelog.txt" part="default" sha1="d1f6369a8a424b2542167558ec14de189fe7abc7" />
+	<File name="changelog.txt" part="default" sha1="ed83a5825f05bbfb431477524d411d2ecf082ec0" />
 	<File name="help.txt" part="default" sha1="5d25d243bee80902be94305994b32e3c5d507c67" />
 	<File name="LICENSE.md" part="default" sha1="e81bd01e60cdf8646f3308ec71fa0e8e638d544e" />
 	<File name="Assets/ascendancypassiveheaderleft.png" part="program" sha1="c1c73a71cc742de4f2964da78e9ed8841ab7039d" />
@@ -1360,7 +1360,7 @@
 	<File name="Modules/CalcDefence.lua" part="program" sha1="ed82cb5461036b86460d9b5e3c2a849664bd3c5c" />
 	<File name="Modules/CalcFormat.lua" part="program" sha1="eacfddab6dc96067db1822b48d906d20d25708dc" />
 	<File name="Modules/CalcOffence.lua" part="program" sha1="62939d38ed80c6ff6fd5aae225b4bf238593da03" />
-	<File name="Modules/CalcPerform.lua" part="program" sha1="d4b4396292f3172389a18b5435dd588d401ed09c" />
+	<File name="Modules/CalcPerform.lua" part="program" sha1="407f6dcb414a36073de05aa188cc91a1d4bb7bef" />
 	<File name="Modules/Calcs.lua" part="program" sha1="ee408ffc5f555e5ac1b6caa3686b3c6bd478f21e" />
 	<File name="Modules/CalcSections.lua" part="program" sha1="039926d1d20628ba6fc29beceb962a1775140008" />
 	<File name="Modules/CalcSetup.lua" part="program" sha1="39e2107d3f5cd64677004bfaf899a8fd8d6b9ea6" />
