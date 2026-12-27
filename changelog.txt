@@ -1,3 +1,11 @@
+VERSION[0.27.6][2026/12/27]
+
+--- Klosiek fork ---
+* Squire: "+X to Level of all ... Skills" and "+X% to Quality of all Skills" on the Squire's own gear
+  (item set "Squire") now raise the Skill gems socketed in Summon Squire. Before, only the player's gear
+  raised them. Example: Squire gloves with "+2 to Level of all Melee Skills" take Whirling Assault from
+  level 21 to 23.
+
 VERSION[0.27.5][2026/12/25]
 
 --- Klosiek fork ---

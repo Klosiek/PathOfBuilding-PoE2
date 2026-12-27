@@ -1221,6 +1221,20 @@ function calcs.createMinionSkills(env, activeSkill)
 	end
 	local minionStatSetLookup = activeSkill.activeEffect.srcInstance.skillMinionSkillStatSetIndexLookup and activeSkill.activeEffect.srcInstance.skillMinionSkillStatSetIndexLookup[activeSkill.activeEffect.grantedEffect.id]
 	local minionStatSetLookupCalcs = activeSkill.activeEffect.srcInstance.skillMinionSkillStatSetIndexLookupCalcs and activeSkill.activeEffect.srcInstance.skillMinionSkillStatSetIndexLookupCalcs[activeSkill.activeEffect.grantedEffect.id]
+	-- Gem level and quality modifiers on the minion's own gear (e.g. the Squire's "+5 to Level of all Spell Skills" staff)
+	-- raise the skills socketed into the minion's gem
+	local minionGemMods
+	if socketedCount > 0 and minion.itemSet then
+		local gemModList = new("ModList")
+		for slotName, item in pairs(minion.itemList) do
+			for _, mod in ipairs(item.modList or item.slotModList[env.build.itemsTab.slots[slotName].slotNum]) do
+				if mod.name == "GemProperty" then
+					gemModList:AddMod(mod)
+				end
+			end
+		end
+		minionGemMods = gemModList:Tabulate("LIST", nil, "GemProperty")
+	end
 	for skillIndex = 1, socketedCount + #skillIdList do
 		local socketed = socketedSkills and socketedSkills[skillIndex]
 		local activeEffect = socketed and copyTable(socketed, true) or {
@@ -1228,6 +1242,23 @@ function calcs.createMinionSkills(env, activeSkill)
 			level = 1,
 			quality = 0,
 		}
+		if socketed and socketed.gemData and minionGemMods then
+			for _, mod in ipairs(minionGemMods) do
+				local value = mod.value
+				local match = true
+				for _, keyword in ipairs(value.keywordList or { value.keyword }) do
+					match = match and calcLib.gemIsType(activeEffect, keyword, true)
+				end
+				for req, val in pairs(value.gemRequirements or { }) do
+					match = match and activeEffect.gemData[req] > val
+				end
+				if match then
+					activeEffect[value.key] = (activeEffect[value.key] or 0) + value.value
+					activeEffect.gemPropertyInfo = activeEffect.gemPropertyInfo or { }
+					t_insert(activeEffect.gemPropertyInfo, mod)
+				end
+			end
+		end
 		if env.mode == "CALCS" then
 			activeEffect.statSetCalcs = { index = calcs.resolveStatSetIndex(activeEffect.grantedEffect, minionStatSetLookupCalcs, skillIndex) }
 		else

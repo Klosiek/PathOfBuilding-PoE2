@@ -1,5 +1,8 @@
 # Changelog (Klosiek fork of Path of Building for PoE2)
 
+## v0.27.6
+- Squire: "+X to Level of all ... Skills" and "+X% to Quality of all Skills" on the Squire's own gear (item set "Squire") now raise the Skill gems socketed in Summon Squire. Before, only the player's gear raised them. Example: Squire gloves with "+2 to Level of all Melee Skills" take Whirling Assault from level 21 to 23.
+
 ## v0.27.5
 - Emergent Possibility (rune) is calculated. Gloves: 1% of Damage as Extra Damage of a random Element per Rune socketed in equipped items (Soul Cores and Idols do not count, only the active weapon set does). Body Armour: 15% of Chaos Damage from Hits taken as a random Element. Boots: Runic Ward Regeneration Rate while Sprinting (config "Are you Sprinting?").
 - "X% of Chaos Damage from Hits taken as Damage of a random Element" also works on other items.

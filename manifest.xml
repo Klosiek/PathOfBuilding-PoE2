@@ -1,11 +1,11 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <PoBVersion>
-	<Version number="0.27.5" />
+	<Version number="0.27.6" />
 	<Source part="default" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/" />
 	<Source part="runtime" platform="win32" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/runtime/" />
 	<Source part="program" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/src/" />
 	<Source part="tree" url="https://raw.githubusercontent.com/Klosiek/PathOfBuilding-PoE2/{branch}/src/" />
-	<File name="changelog.txt" part="default" sha1="e323ab95e59b7f9c93ccbfa22beb798365457ad3" />
+	<File name="changelog.txt" part="default" sha1="d1f6369a8a424b2542167558ec14de189fe7abc7" />
 	<File name="help.txt" part="default" sha1="5d25d243bee80902be94305994b32e3c5d507c67" />
 	<File name="LICENSE.md" part="default" sha1="e81bd01e60cdf8646f3308ec71fa0e8e638d544e" />
 	<File name="Assets/ascendancypassiveheaderleft.png" part="program" sha1="c1c73a71cc742de4f2964da78e9ed8841ab7039d" />
@@ -1354,7 +1354,7 @@
 	<File name="Modules/BuildList.lua" part="program" sha1="e6f368d53248431724420bd86d7b9eede4773c79" />
 	<File name="Modules/BuildListHelpers.lua" part="program" sha1="cd13794813cbcda8f4d16c6826307a115dab39ab" />
 	<File name="Modules/BuildSiteTools.lua" part="program" sha1="6678746d0c71434047f717c5d47d6e87af065b84" />
-	<File name="Modules/CalcActiveSkill.lua" part="program" sha1="ba11375ad5732a46d3b1eb13dc9475295dfd1c24" />
+	<File name="Modules/CalcActiveSkill.lua" part="program" sha1="b6c139a671820f2ea9e8092638b991b462c8db86" />
 	<File name="Modules/CalcBase.lua" part="program" sha1="489a0b1837df4132e77edb74a661f79811a7e662" />
 	<File name="Modules/CalcBreakdown.lua" part="program" sha1="ee8cc0b826bedc2705cf075832579af4b5e2d09c" />
 	<File name="Modules/CalcDefence.lua" part="program" sha1="ed82cb5461036b86460d9b5e3c2a849664bd3c5c" />
