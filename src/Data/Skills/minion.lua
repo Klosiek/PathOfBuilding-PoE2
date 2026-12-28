@@ -1552,13 +1552,16 @@ skills["LivingLightningZapAttack"] = {
 			label = "Living Bolt (Attack)",
 			incrementalEffectiveness = 0.054999999701977,
 			statDescriptionScope = "skill_stat_descriptions",
+			statMap = {
+				["living_lightning_beam_attack_time_ms"] = {
+					skill("timeOverride", nil),
+					div = 1000,
+				},
+			},
 			baseFlags = {
 				attack = true, -- Attack type without Spell or NonWeaponAttack
 				chaining = true, -- Chains type with a chain count or per-chain damage stat
 				melee = true, -- melee attack type or stat, and not a projectile
-			},
-			baseMods = {
-				skill("timeOverride", 0.001, { type = "Multiplier", var = "LivingLightningAttackTime" }),
 			},
 			constantStats = {
 				{ "living_lightning_beam_attack_time_ms", 140 },
@@ -1673,12 +1676,15 @@ skills["LivingLightningZapSpell"] = {
 			incrementalEffectiveness = 0.12999999523163,
 			damageIncrementalEffectiveness = 0.0068999999202788,
 			statDescriptionScope = "skill_stat_descriptions",
+			statMap = {
+				["living_lightning_beam_attack_time_ms"] = {
+					skill("timeOverride", nil),
+					div = 1000,
+				},
+			},
 			baseFlags = {
 				chaining = true, -- Chains type with a chain count or per-chain damage stat
 				spell = true, -- Spell type, support-granted non-attack with SpellHit context
-			},
-			baseMods = {
-				skill("timeOverride", 0.001, { type = "Multiplier", var = "LivingLightningAttackTime" }),
 			},
 			constantStats = {
 				{ "living_lightning_beam_attack_time_ms", 140 },
@@ -1796,13 +1802,16 @@ skills["LivingLightningZapAttackTwo"] = {
 			label = "Living Bolt (Attack)",
 			incrementalEffectiveness = 0.054999999701977,
 			statDescriptionScope = "skill_stat_descriptions",
+			statMap = {
+				["living_lightning_beam_attack_time_ms"] = {
+					skill("timeOverride", nil),
+					div = 1000,
+				},
+			},
 			baseFlags = {
 				attack = true, -- Attack type without Spell or NonWeaponAttack
 				chaining = true, -- Chains type with a chain count or per-chain damage stat
 				melee = true, -- melee attack type or stat, and not a projectile
-			},
-			baseMods = {
-				skill("timeOverride", 0.001, { type = "Multiplier", var = "LivingLightningAttackTime" }),
 			},
 			constantStats = {
 				{ "living_lightning_beam_attack_time_ms", 140 },
@@ -1917,12 +1926,15 @@ skills["LivingLightningZapSpellTwo"] = {
 			incrementalEffectiveness = 0.12999999523163,
 			damageIncrementalEffectiveness = 0.0068999999202788,
 			statDescriptionScope = "skill_stat_descriptions",
+			statMap = {
+				["living_lightning_beam_attack_time_ms"] = {
+					skill("timeOverride", nil),
+					div = 1000,
+				},
+			},
 			baseFlags = {
 				chaining = true, -- Chains type with a chain count or per-chain damage stat
 				spell = true, -- Spell type, support-granted non-attack with SpellHit context
-			},
-			baseMods = {
-				skill("timeOverride", 0.001, { type = "Multiplier", var = "LivingLightningAttackTime" }),
 			},
 			constantStats = {
 				{ "living_lightning_beam_attack_time_ms", 140 },
@@ -2117,6 +2129,7 @@ skills["WolfLeapAttackMinion"] = {
 		["One Hand Axe"] = true,
 		["One Hand Mace"] = true,
 		["One Hand Sword"] = true,
+		["Quarterstaff"] = true,
 		["Staff"] = true,
 		["Two Hand Axe"] = true,
 		["Two Hand Mace"] = true,

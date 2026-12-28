@@ -1,5 +1,10 @@
 # Changelog (Klosiek fork of Path of Building for PoE2)
 
+## v0.28.2
+- Updated to the official Path of Building 0.28.1: game data, skills and passive tree from patch 1.0.1, and about 50 official fixes and additions. Full list: [official v0.28.0 and v0.28.1 changelog](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/v0.28.1/CHANGELOG.md).
+- Changes that can move your numbers: generic Exposure is 30% (was 20%), Barrage repeats, damage conversion order, Full DPS with Hollow Palm Technique, Spirit and Charm Slots from equipment in Full DPS, Time-Lost Jewels, default values of Curses applied by items.
+- All fork features stay: Impale, Herald of Chayula, poison mods, Summon Squire, Glory and Banners, Emergent Possibility, poe.ninja character import and the AI command line.
+
 ## v0.27.7
 - With "Show Minion Stats" ticked, the Calcs tab shows "Gem Level" (and Gem Quality) of the skill the minion uses, for example the Squire's Whirling Assault, with a breakdown: level from gem, items and corruption. Before, Gem Level was missing there, and without the tick it shows Summon Squire's own level.
 

@@ -125,12 +125,34 @@ def fix_continue(s):
     return s
 
 NEEDS = re.compile(r'\?\.|[+\-*/%]=|\.\.=|\bconst\b|\bcontinue\b|\|[\w, ]*\|\s*->')
-LAMBDA = re.compile(r'\|([\w, ]*)\|\s*->\s*([^\n,)}]+(?:\([^()\n]*\))?[^\n,)}]*)')
-
 
 def fix_lambda(s):
     # single-expression lambdas: |a, b| -> expr   =>   function(a, b) return expr end
-    return LAMBDA.sub(lambda m: 'function(%s) return %s end' % (m.group(1), m.group(2).rstrip()), s)
+    toks = tokenize(s)
+    for i in range(len(toks) - 1, -1, -1):  # last first, so that nested lambdas are rewritten inside out
+        if txt(s, toks[i]) != '|':
+            continue
+        close = i + 1
+        while close < len(toks) and (toks[close][0] == 'name' or txt(s, toks[close]) in (',', '...')):
+            close += 1
+        if s[toks[close][1]:toks[close][2]] != '|' or [txt(s, t) for t in toks[close + 1:close + 3]] != ['-', '>']:
+            continue
+        # the expression ends at a closing bracket, separator or new statement outside its own brackets
+        first = j = close + 3
+        depth = 0
+        while j < len(toks):
+            t, tt = toks[j], txt(s, toks[j])
+            if depth == 0 and (tt in (',', ';', ')', ']', '}') or tt in ('end', 'local', 'return', 'if', 'for', 'while', 'until', 'else', 'elseif')):
+                break
+            if depth == 0 and j > first and t[3] != toks[j - 1][3] and t[0] in ('name', 'num', 'str') and (
+                    toks[j - 1][0] in ('name', 'num', 'str') or txt(s, toks[j - 1]) in (')', ']', '}', 'true', 'false', 'nil')):
+                break
+            depth += (tt in ('(', '[', '{', 'function')) - (tt in (')', ']', '}', 'end'))
+            j += 1
+        s = '%sfunction(%s) return %s end%s' % (
+            s[:toks[i][1]], s[toks[i][2]:toks[close][1]], s[toks[first][1]:toks[j - 1][2]], s[toks[j - 1][2]:])
+        toks = tokenize(s)
+    return s
 
 
 def transpile_source(s, path='?'):

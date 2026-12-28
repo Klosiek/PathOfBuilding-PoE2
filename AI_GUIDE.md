@@ -1,6 +1,6 @@
 # AI guide: using this Path of Building (PoE2) without the UI
 
-This fork of Path of Building PoE2 (0.27.0, game version 1.0) adds Impale for PoE2 1.0 and a command line driver,
+This fork of Path of Building PoE2 (official 0.28.1, game version 1.0.1) adds Impale for PoE2 1.0 and a command line driver,
 `ai/pobai.py`, so an AI agent or a script can load a build, mock bosses, items, passives, gems and stat lines,
 and read DPS / EHP numbers as JSON without clicking through the app.
 
